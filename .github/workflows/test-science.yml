@@ -63,8 +63,15 @@ jobs:
         run: python -m pip install -r tests/science/requirements-core.txt
       - name: Check real LAS and SEG-Y processing
         run: python tests/science/test_io_scripts.py -v
+      - name: Provide a software OpenGL display for the PyVista screenshot
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri
       - name: Check core script outputs with offline inputs
-        run: python tests/science/test_core_helpers.py -v
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          VTK_DEFAULT_OPENGL_WINDOW: vtkXOpenGLRenderWindow
+        run: xvfb-run -a python -X faulthandler tests/science/test_core_helpers.py -v
       - name: Execute rock physics and seismic examples
         run: python tests/science/test_seismic_examples.py -v
       - name: Execute well log QC and formation evaluation examples
