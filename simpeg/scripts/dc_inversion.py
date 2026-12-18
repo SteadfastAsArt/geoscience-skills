@@ -55,13 +55,14 @@ def create_mesh(survey_length: float, electrode_spacing: float) -> TensorMesh:
 
     hz_core = np.ones(n_core_z) * cell_size
     hz_pad = cell_size * 1.3 ** np.arange(1, 10)
-    hz = np.hstack([hz_core, hz_pad])
+    # With origin="CN", the last vertical cell abuts the electrodes at z=0.
+    hz = np.hstack([hz_pad[::-1], hz_core])
 
     mesh = TensorMesh([hx, hz], origin="CN")
 
     print(f"Mesh created: {mesh.nC} cells")
     print(f"  x range: [{mesh.nodes_x.min():.1f}, {mesh.nodes_x.max():.1f}] m")
-    print(f"  z range: [{mesh.nodes_x.min():.1f}, {mesh.nodes_x.max():.1f}] m")
+    print(f"  z range: [{mesh.nodes_y.min():.1f}, {mesh.nodes_y.max():.1f}] m")
 
     return mesh
 

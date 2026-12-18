@@ -8,6 +8,13 @@ after all nine CI checks passed.
 The [verification summary](../README.md#verification-results) and reports below
 record the subsequent P1–P3 work and its validation boundaries.
 
+## Workflow and helper follow-up
+
+- Added frame-aware DLIS mapping and an explicit optional LoopStructural branch.
+- Added numerical, core and modelling tests for all 23 previously unmapped scripts.
+- Added English and Chinese [routing cases and paired controls](AGENT_EVALUATIONS.md#bilingual-routing-and-numerical-controls).
+  Live model comparisons and independent replay of generated solutions remain open.
+
 ## October quality follow-up
 
 - Corrected SciKit-GStat prediction/variance handling, training-only spatial
@@ -21,9 +28,7 @@ record the subsequent P1–P3 work and its validation boundaries.
   The new geostatistics CI job uses the runner and preserves its JSON report.
 
 This addresses the confirmed SciKit-GStat defects and makes coverage auditable.
-Remaining priorities are executing the untested helpers, measuring skill benefit
-against a matched no-skill baseline, adding positive/negative trigger cases and
-independently replaying agent-produced outputs. The three historical native
+The follow-up above adds test coverage and comparison protocols. The three historical native
 tasks do not establish those additional claims. Release artifacts and broader
 contributor onboarding remain separate follow-up work.
 

@@ -21,3 +21,4 @@ loop-interpolation==0.0.2
 pyvista==0.49.0
 vtk==9.7.0
 scikit-image==0.26.0
+welly==0.5.2

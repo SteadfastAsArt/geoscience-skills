@@ -87,7 +87,7 @@ def grid_data(
         spacing: Grid spacing (degrees or meters if projected)
         gridder_type: Type of gridder ('spline', 'linear', 'cubic')
         damping: Damping for spline gridder
-        region: (west, east, south, north) or None to infer
+        region: (west, east, south, north) in degrees or None to infer
         block_reduce: Block size for decimation (None to skip)
         remove_trend: Polynomial degree for trend removal (None to skip)
         mask_distance: Max distance from data for masking (None to skip)
@@ -96,14 +96,17 @@ def grid_data(
     Returns:
         xarray Dataset with gridded data
     """
-    import pyproj
-
     # Project to Cartesian if requested
     if project:
+        import pyproj
+
         lat_mean = np.mean(coordinates[1])
         projection = pyproj.Proj(proj="merc", lat_ts=lat_mean)
-        proj_coords = projection(coordinates[0], coordinates[1])
-        work_coords = proj_coords
+        work_coords = projection(*coordinates)
+        if region is not None:
+            west, south = projection(region[0], region[2])
+            east, north = projection(region[1], region[3])
+            region = (west, east, south, north)
     else:
         projection = None
         work_coords = coordinates
@@ -134,18 +137,25 @@ def grid_data(
     # Fit the processor
     processor.fit(work_coords, values)
 
-    # Create grid
+    # Fit and predict in the same units. A second projection would treat
+    # already projected metre coordinates as longitudes and latitudes.
     grid = processor.grid(
         region=region,
         spacing=spacing,
         data_names=["values"],
-        projection=projection,
+        dims=("northing", "easting") if project else ("latitude", "longitude"),
     )
 
     # Optional distance mask
     if mask_distance is not None:
-        mask = vd.distance_mask(work_coords, maxdist=mask_distance, grid=grid)
-        grid = grid.where(mask)
+        grid = vd.distance_mask(work_coords, maxdist=mask_distance, grid=grid)
+    if project:
+        grid.attrs["crs_wkt"] = projection.crs.to_wkt()
+        for axis in ("easting", "northing"):
+            grid[axis].attrs["units"] = "m"
+    else:
+        grid.longitude.attrs["units"] = "degrees_east"
+        grid.latitude.attrs["units"] = "degrees_north"
 
     return grid
 
@@ -251,8 +261,9 @@ Examples:
 
     # Report grid info
     print(f"\nGrid created:")
-    print(f"  Shape: {grid.values.shape}")
-    print(f"  Value range: {float(grid.values.min()):.4f} to {float(grid.values.max()):.4f}")
+    values = grid["values"]
+    print(f"  Shape: {values.shape}")
+    print(f"  Value range: {float(values.min()):.4f} to {float(values.max()):.4f}")
 
     # Save
     print(f"\nSaving to {args.output}...")

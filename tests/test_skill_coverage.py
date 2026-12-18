@@ -3,6 +3,7 @@
 import contextlib
 import copy
 import io
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -84,6 +85,17 @@ class CoverageTests(unittest.TestCase):
             changed["suites"][name] = changed["suites"].pop("sample")
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, "Invalid environment or suite ID"):
                 coverage.validate(self.root, changed)
+
+    def test_bundle_digest_uses_case_sensitive_relative_paths(self):
+        directory = self.root / "sample"
+        (directory / ".local").write_bytes(b"ignore")
+        (directory / "scripts/__pycache__").mkdir()
+        (directory / "scripts/__pycache__/code.pyc").write_bytes(b"ignore")
+        digest = hashlib.sha256()
+        for name in ("SKILL.md", "scripts/process.py"):
+            digest.update(name.encode() + b"\0")
+            digest.update(hashlib.sha256((directory / name).read_bytes()).digest())
+        self.assertEqual(coverage.bundle_hash(directory), digest.hexdigest())
 
     def test_native_evidence_requires_success_and_tracks_complete_bundle_drift(self):
         inventory = coverage.validate(self.root, self.registry)

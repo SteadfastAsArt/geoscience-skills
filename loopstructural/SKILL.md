@@ -1,15 +1,12 @@
 ---
 name: loopstructural
-description: |
-  Build 3D geological models with implicit surfaces, faults, folds, and stratigraphic
-  constraints from structural geology data. Use when the agent needs to: (1) Build 3D
-  geological models from structural data, (2) Model fault networks and displacements,
-  (3) Create folded geology representations, (4) Interpolate geological surfaces,
-  (5) Export models to VTK for visualization, (6) Perform uncertainty analysis on
-  geological models, (7) Evaluate model values on grids.
+description: >-
+  Interpolate geological features and structural frames with LoopStructural. Use
+  for constrained foliations, faults and folds when geometry and event order are
+  available.
 license: MIT
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
   author: Geoscience Skills
   tags: '["Geological Modelling", "3D", "Faults", "Folds", "Structural Geology"]'
   dependencies: '["LoopStructural>=1.8.0", "numpy", "pandas", "pyvista"]'

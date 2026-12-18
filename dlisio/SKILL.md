@@ -1,15 +1,11 @@
 ---
 name: dlisio
-description: |
-  Read and parse DLIS (Digital Log Interchange Standard) and LIS (Log Information
-  Standard) well log files. Use when the agent needs to: (1) Read/parse DLIS or LIS
-  files, (2) Extract well log curves as numpy arrays, (3) Access file metadata and
-  origin information, (4) Handle multi-frame or multi-file DLIS, (5) Convert DLIS
-  to LAS or DataFrame, (6) Work with RP66 format well logs, (7) Process array or
-  image log data.
+description: >-
+  Inspect DLIS or LIS well logs, identify logical files, frames and channels, and
+  extract scalar or array curves with units. Use lasio for LAS text files.
 license: MIT
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
   author: Geoscience Skills
   tags: '["Well Logs", "DLIS", "RP66", "Data I/O", "Dlisio", "Petrophysics", "LIS", "Wireline"]'
   dependencies: '["dlisio>=1.0.4", "numpy", "pandas", "lasio>=0.32"]'

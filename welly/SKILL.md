@@ -1,15 +1,12 @@
 ---
 name: welly
-description: |
-  Subsurface well data analysis toolkit for loading, processing, and analyzing
-  well logs, projects, and formation tops. Built on lasio with enhanced curve
-  processing. Use when the agent needs to: (1) Load wells from LAS files with
-  metadata, (2) Work with multi-well Projects, (3) Process curves (despike,
-  smooth, resample, normalize), (4) Manage formation tops, (5) Export well
-  data to DataFrame/LAS/CSV, (6) Perform cross-well analysis and QC.
+description: >-
+  Process well curves and multi-well projects with welly. Use for despiking,
+  resampling, formation tops and cross-well QC. Use lasio for LAS file inspection
+  alone.
 license: MIT
 metadata:
-  version: 1.0.2
+  version: "1.0.3"
   author: Geoscience Skills
   tags: '["Well Logs", "Petrophysics", "Data Analysis", "Multi-Well", "Welly", "LAS", "Formation Tops", "Curve Processing"]'
   dependencies: '["welly>=0.5.0", "lasio", "setuptools<81"]'

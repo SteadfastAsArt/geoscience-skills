@@ -33,7 +33,9 @@ def las_to_csv(
     Returns:
         Path to created CSV file
     """
-    las = lasio.read(las_path)
+    # lasio normally converts the declared sentinel to NaN on read.
+    options = {} if replace_null else {"engine": "normal", "null_policy": []}
+    las = lasio.read(las_path, **options)
     df = las.df().reset_index()
 
     # Filter curves if specified
@@ -45,7 +47,7 @@ def las_to_csv(
 
     # Replace null values
     if replace_null:
-        null_val = las.well.get("NULL", {}).get("value", -999.25)
+        null_val = las.well.get("NULL", "-999.25").value
         try:
             null_val = float(null_val)
             df = df.replace(null_val, np.nan)

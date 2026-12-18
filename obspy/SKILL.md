@@ -1,16 +1,12 @@
 ---
 name: obspy
-description: |
-  Seismology data processing with ObsPy. Helps with reading seismic waveforms,
-  filtering/processing time series, fetching data from FDSN services, and
-  earthquake analysis. Use when the agent needs to: (1) Read seismic data formats
-  (MiniSEED, SAC, GSE2, SEGY), (2) Filter or process waveforms, (3) Fetch data
-  from IRIS/USGS/FDSN services, (4) Search for earthquakes by magnitude/location,
-  (5) Plot seismograms or spectrograms, (6) Remove instrument response,
-  (7) Analyze station metadata.
+description: >-
+  Process seismograms, earthquake catalogs and station responses with ObsPy. Use
+  for miniSEED, SAC, StationXML, FDSN queries and waveform filtering. Use segyio
+  for exact SEG-Y trace edits.
 license: MIT
 metadata:
-  version: 1.0.1
+  version: "1.0.2"
   author: Geoscience Skills
   tags: '["Seismology", "Waveforms", "FDSN", "Earthquake", "Time Series", "ObsPy", "MiniSEED", "Signal Processing"]'
   dependencies: '["obspy>=1.4.0"]'

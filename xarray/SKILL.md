@@ -1,16 +1,12 @@
 ---
 name: xarray
-description: |
-  N-dimensional labeled arrays for geoscience data. Read/write NetCDF, work with
-  climate and oceanographic datasets, perform multi-dimensional analysis with
-  labeled coordinates. Use when the agent needs to: (1) Read/write NetCDF or Zarr
-  files, (2) Work with multidimensional arrays with labeled dimensions, (3)
-  Analyze climate, ocean, or atmosphere data, (4) Compute temporal aggregations
-  (daily/monthly/annual means), (5) Perform area-weighted statistics, (6)
-  Process large datasets with Dask, (7) Apply CF conventions to scientific data.
+description: >-
+  Open and transform labelled NetCDF, HDF5, Zarr or GRIB arrays. Use xarray for
+  coordinate alignment, selections, aggregation and lazy computation. Use
+  climate-analysis for climatology and validation.
 license: MIT
 metadata:
-  version: 1.0.1
+  version: "1.0.2"
   author: Geoscience Skills
   tags: '["NetCDF", "Climate Data", "Multi-Dimensional Arrays", "Dask", "Zarr", "Geoscience"]'
   dependencies: '["xarray>=2023.0", "numpy", "pandas", "netcdf4"]'

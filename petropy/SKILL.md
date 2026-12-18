@@ -1,14 +1,12 @@
 ---
 name: petropy
-description: |
-  Configure PetroPy fluid-property and multimineral formation evaluation from
-  normalized LAS well logs. Use for calibrated porosity, water saturation,
-  mineral and pore-volume estimation, missing-sample handling, and explicitly
-  defined pay intervals. Requires documented log units, fluid parameters and
-  mineral endpoints; standalone permeability correlations need separate methods.
+description: >-
+  Run calibrated PetroPy fluid and multimineral calculations on normalized LAS
+  logs. Check log units, fluid parameters and mineral endpoints before estimating
+  porosity, water saturation or pay intervals.
 license: MIT
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
   author: Geoscience Skills
   tags: '["Petrophysics", "Formation Evaluation", "Water Saturation", "Porosity", "PetroPy", "Well Logs", "Permeability", "Archie"]'
   dependencies: '["petropy==0.1.6", "lasio==0.30", "numpy>=1.26,<2", "setuptools<81", "cchardet==2.2.0a2"]'

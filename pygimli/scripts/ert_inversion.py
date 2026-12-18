@@ -32,14 +32,15 @@ def load_and_validate(filepath: str) -> pg.DataContainer:
     print(f"  Electrodes: {data.sensorCount()}")
 
     # Check for invalid data
-    if "rhoa" in data.dataKeys():
-        rhoa = data["rhoa"]
+    if data.exists("rhoa"):
+        rhoa = np.asarray(data["rhoa"])
         invalid = (rhoa <= 0) | ~np.isfinite(rhoa)
         if np.any(invalid):
             print(f"  Invalid measurements: {np.sum(invalid)}")
-            data.markInvalid(invalid)
-            data.removeInvalid()
+            data.remove(invalid)
             print(f"  After removal: {data.size()}")
+    if data.size() == 0:
+        raise ValueError("No valid ERT observations remain")
 
     return data
 

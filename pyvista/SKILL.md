@@ -1,15 +1,11 @@
 ---
 name: pyvista
-description: |
-  3D visualization and mesh analysis for geoscience data using PyVista/VTK.
-  Use when the agent needs to: (1) Create 3D visualizations of geological models,
-  (2) Render seismic volumes or voxel data, (3) Visualize point clouds or well
-  paths, (4) Plot surfaces and meshes in 3D, (5) Read/write VTK, STL, OBJ files,
-  (6) Create cross-sections through 3D models, (7) Export publication-quality
-  figures or interactive HTML.
+description: >-
+  Read, inspect, render and export VTK meshes and volumes with PyVista. Use for 3D
+  slices, surfaces, point clouds and cell or point attributes.
 license: MIT
 metadata:
-  version: 1.0.1
+  version: "1.0.2"
   author: Geoscience Skills
   tags: '["3D Visualization", "VTK", "Mesh", "Geological Models", "Point Clouds"]'
   dependencies: '["pyvista>=0.42.0", "numpy", "vtk"]'

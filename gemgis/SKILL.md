@@ -1,15 +1,12 @@
 ---
 name: gemgis
-description: |
-  Spatial data processing for geological modelling with GemPy. Use when the agent
-  needs to: (1) Prepare spatial data for GemPy models, (2) Extract interface
-  points from geological maps, (3) Process orientations/dip measurements,
-  (4) Sample DEMs along profiles or cross-sections, (5) Convert between GIS
-  formats and GemPy inputs, (6) Clip/transform vector/raster data for modeling,
-  (7) Create model extents from geospatial bounds.
+description: >-
+  Prepare GIS layers, DEMs, contacts, orientations and boreholes for geological
+  modelling. Use GemGIS to extract or transform spatial constraints before fitting
+  a 3D model.
 license: MIT
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
   author: Geoscience Skills
   tags: '["GIS", "Geospatial", "Data Preparation", "DEM", "Geological Modelling"]'
   dependencies: '["gemgis>=1.1.9", "geopandas", "rasterio"]'

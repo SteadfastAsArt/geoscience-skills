@@ -1,15 +1,12 @@
 ---
 name: pyrolite
-description: |
-  Geochemistry data analysis and visualization for igneous, metamorphic, and
-  sedimentary rocks. Use when the agent needs to: (1) Create ternary diagrams for
-  compositional data, (2) Plot REE spider diagrams with normalization, (3) Build
-  TAS or other classification diagrams, (4) Apply log-ratio transforms to
-  compositional data, (5) Calculate CIPW norms, (6) Generate Harker variation
-  diagrams, (7) Compute element ratios and anomalies.
+description: >-
+  Analyse geochemical compositions with pyrolite. Use for chondrite-normalized REE
+  patterns, multielement spider diagrams, ratios, ternary plots and rock
+  classification.
 license: MIT
 metadata:
-  version: 1.0.1
+  version: "1.0.2"
   author: Geoscience Skills
   tags: '["Geochemistry", "REE", "Spider Diagram", "TAS", "Compositional Data"]'
   dependencies: '["pyrolite>=0.3.0", "pandas", "matplotlib"]'
@@ -32,7 +29,7 @@ df.pyrochem   # Geochemistry methods
 df.pyrocomp   # Compositional methods
 
 # Normalize and plot REE
-chondrite = get_reference_composition('Chondrite_McDonough1995')
+chondrite = get_reference_composition('Chondrite_MS95')
 ax = df.pyrochem.normalize_to(chondrite, units='ppm').pyroplot.REE(unity_line=True)
 ```
 
@@ -63,13 +60,13 @@ ax.scatter(df['SiO2'], df['Na2O_K2O'], c='red', s=50)
 
 ### REE Pattern
 ```python
-chondrite = get_reference_composition('Chondrite_McDonough1995')
+chondrite = get_reference_composition('Chondrite_MS95')
 ax = df.pyrochem.normalize_to(chondrite, units='ppm').pyroplot.REE(unity_line=True)
 ```
 
 ### Trace Element Spider
 ```python
-pm = get_reference_composition('PM_McDonough1995')
+pm = get_reference_composition('PM_SM89')
 ax = df.pyrochem.normalize_to(pm).pyroplot.spider(unity_line=True)
 ```
 
@@ -113,10 +110,10 @@ ax.scatter(df['Nb'], df['Y'], c='red', s=50)
 
 | Reference | Code | Use For |
 |-----------|------|---------|
-| Chondrite | `Chondrite_McDonough1995` | REE patterns |
-| Primitive Mantle | `PM_McDonough1995` | Trace elements |
-| N-MORB | `NMORB_SunMcDonough1989` | Ocean basalts |
-| Upper Crust | `UCC_RudnickGao2003` | Crustal rocks |
+| Chondrite | `Chondrite_MS95` | REE patterns |
+| Primitive Mantle | `PM_SM89` | Trace elements |
+| N-MORB | `NMORB_SM89` | Ocean basalts |
+| Upper Crust | `UCC_RG2003` | Crustal rocks |
 
 ## When to Use vs Alternatives
 

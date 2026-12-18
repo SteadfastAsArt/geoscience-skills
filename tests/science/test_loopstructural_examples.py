@@ -17,12 +17,12 @@ HELPER = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(HELPER)
 
 
-def example(heading, namespace=None):
-    text = (ROOT / 'loopstructural/SKILL.md').read_text()
+def example(heading, namespace=None, path='loopstructural/SKILL.md'):
+    text = (ROOT / path).read_text(encoding='utf-8')
     section = re.search(rf'^## {re.escape(heading)}\n(.*?)(?=^## |\Z)', text, re.M | re.S)
     block = re.search(r'^```python\n(.*?)^```', section[1], re.M | re.S)
     namespace = {} if namespace is None else namespace
-    exec(compile(block[1], f'loopstructural/SKILL.md:{heading}', 'exec'), namespace)
+    exec(compile(block[1], f'{path}:{heading}', 'exec'), namespace)
     return namespace
 
 
@@ -46,6 +46,24 @@ class LoopExamples(unittest.TestCase):
         model = self.ns['model']
         actual = model.evaluate_feature_value('strat', self.ns['data'][['X', 'Y', 'Z']].to_numpy())
         np.testing.assert_allclose(actual, self.ns['data']['val'], atol=.005)
+
+    def test_workflow_unfaulted_field_and_surface_match_inclined_contact(self):
+        ns = example('Interpolate and check the contact',
+                     path='workflows/geological-modelling/references/loopstructural.md')
+        grid, surface = ns['grid'], ns['surface']
+        self.assertEqual(grid.dimensions, (9, 7, 6))
+        np.testing.assert_allclose(grid.bounds, [1000, 1200, 2000, 2120, -300, -180])
+        np.testing.assert_allclose(grid.points[:2], [[1000, 2000, -300], [1025, 2000, -300]])
+        # Expected vertical offset from the two contact elevations in the GemPy example.
+        contact = np.interp(grid.points[:, 0], [1000., 1200.], [-227.5, -252.5])
+        np.testing.assert_allclose(grid['strat'], grid.points[:, 2] - contact, atol=.05)
+        self.assertGreater(surface.n_cells, 0)
+        np.testing.assert_allclose(surface.points[:, 2],
+                                   np.interp(surface.points[:, 0], [1000., 1200.], [-227.5, -252.5]),
+                                   atol=.05)
+        values = ns['model'].evaluate_feature_value(
+            'strat', np.array([[1100., 2060., z] for z in [-250., -240., -230.]]))
+        np.testing.assert_allclose(values, [-10, 0, 10], atol=.005)
 
     def test_markdown_grid_point_order_and_surface_geometry(self):
         grid = self.ns['grid']

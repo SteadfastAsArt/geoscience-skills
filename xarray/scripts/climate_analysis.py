@@ -182,7 +182,7 @@ def analyze_climate_file(filepath: str, var: str = None, output_dir: str = None)
 
     # Dataset info
     results["info"] = {
-        "dims": dict(ds.dims),
+        "dims": dict(ds.sizes),
         "time_range": None,
         "lat_range": None,
         "lon_range": None,

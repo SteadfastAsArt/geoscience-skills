@@ -1,14 +1,12 @@
 ---
 name: segyio
-description: |
-  Read, write, and manipulate SEG-Y seismic data files. Fast C library with Python
-  bindings for trace, header, inline, and crossline access. Use when the agent needs to:
-  (1) Read/inspect SEG-Y files, (2) Extract trace data or headers, (3) Access 3D survey
-  data by inline/crossline, (4) Create new SEG-Y files from arrays, (5) Modify existing
-  SEG-Y files, (6) Extract subsets of seismic data, (7) Read/write Seismic Unix format.
+description: >-
+  Read or edit SEG-Y and Seismic Unix files at trace level. Use for exact sample,
+  header or trace-order preservation and subsets. Use segysak for labelled lazy
+  seismic cubes.
 license: MIT
 metadata:
-  version: 1.0.2
+  version: "1.0.3"
   author: Geoscience Skills
   tags: '["Seismic", "SEG-Y", "Data I/O", "Traces", "Headers", "Segyio", "Inlines", "Crosslines"]'
   dependencies: '["segyio>=1.9.0", "numpy"]'

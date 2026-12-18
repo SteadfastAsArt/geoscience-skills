@@ -55,6 +55,11 @@
       "python": "3.12",
       "requirements": "tests/science/requirements-geostatistics.txt",
       "setup": "SciKit-GStat API, numerical, spatial-holdout and CLI audit."
+    },
+    "helpers": {
+      "python": "3.12",
+      "requirements": "tests/science/requirements-helpers.txt",
+      "setup": "Isolated numerical helpers. Devito compiles finite-difference kernels with a C compiler."
     }
   },
   "suites": {
@@ -145,6 +150,18 @@
     "agent-fixtures": {
       "environment": "core",
       "path": "evals/tests/test_fixture_readback.py"
+    },
+    "model-helpers": {
+      "environment": "models",
+      "path": "tests/science/test_model_helpers.py"
+    },
+    "core-helpers": {
+      "environment": "core",
+      "path": "tests/science/test_core_helpers.py"
+    },
+    "numerical-helpers": {
+      "environment": "helpers",
+      "path": "tests/science/test_numerical_helpers.py"
     }
   },
   "skills": {
@@ -170,11 +187,15 @@
       }
     },
     "devito": {
-      "checks": [],
-      "scope": "No dedicated scientific execution suite is mapped for this skill.",
+      "checks": [
+        "numerical-helpers"
+      ],
+      "scope": "Finite-difference wave arrivals, symmetry, sampling and stability on a small grid.",
       "scripts": {
         "scripts/acoustic_wave.py": {
-          "gap": "Acoustic helper needs real solver, boundary-condition and arrival-time checks."
+          "checks": [
+            "numerical-helpers"
+          ]
         }
       }
     },
@@ -247,15 +268,20 @@
     },
     "gempy": {
       "checks": [
-        "models"
+        "models",
+        "model-helpers"
       ],
-      "scope": "Workflow contact-plane and VTK checks; standalone helpers remain separate gaps.",
+      "scope": "Synthetic contact model, coordinate-aware VTK round trips and CSV input consistency.",
       "scripts": {
         "scripts/export_model.py": {
-          "gap": "Workflow examples are tested; these standalone helpers need execution and output readback."
+          "checks": [
+            "model-helpers"
+          ]
         },
         "scripts/validate_input.py": {
-          "gap": "Workflow examples are tested; these standalone helpers need execution and output readback."
+          "checks": [
+            "model-helpers"
+          ]
         }
       }
     },
@@ -265,11 +291,15 @@
       "scripts": {}
     },
     "geostatspy": {
-      "checks": [],
-      "scope": "No dedicated scientific execution suite is mapped for this skill.",
+      "checks": [
+        "numerical-helpers"
+      ],
+      "scope": "Ordinary kriging on a symmetric grid, sample variance, orientation and normal-score back-transform.",
       "scripts": {
         "scripts/kriging_example.py": {
-          "gap": "Kriging helper needs real-library execution, coordinate/variance oracles and output readback."
+          "checks": [
+            "numerical-helpers"
+          ]
         }
       }
     },
@@ -292,20 +322,28 @@
       }
     },
     "harmonica": {
-      "checks": [],
-      "scope": "No dedicated scientific execution suite is mapped for this skill.",
+      "checks": [
+        "numerical-helpers"
+      ],
+      "scope": "Normal gravity, free-air sign and infinite-slab correction in mGal.",
       "scripts": {
         "scripts/gravity_processing.py": {
-          "gap": "Gravity helper needs signed-unit and analytic potential-field checks."
+          "checks": [
+            "numerical-helpers"
+          ]
         }
       }
     },
     "landlab": {
-      "checks": [],
-      "scope": "No dedicated scientific execution suite is mapped for this skill.",
+      "checks": [
+        "numerical-helpers"
+      ],
+      "scope": "Uplift-only limit with unchanged boundary cells.",
       "scripts": {
         "scripts/erosion_model.py": {
-          "gap": "Erosion helper needs boundary-condition and conservation/limiting-case checks."
+          "checks": [
+            "numerical-helpers"
+          ]
         }
       }
     },
@@ -313,12 +351,15 @@
       "checks": [
         "io",
         "well-log",
-        "field-well"
+        "field-well",
+        "core-helpers"
       ],
-      "scope": "LAS merge, workflow units/QC and published logs; other CLIs need separate checks.",
+      "scope": "LAS merge, QC, conversion, null values, depth checks and published logs.",
       "scripts": {
         "scripts/las_to_csv.py": {
-          "gap": "LAS merge is tested; this separate inspection/conversion CLI needs null/unit and output checks."
+          "checks": [
+            "core-helpers"
+          ]
         },
         "scripts/merge_curves.py": {
           "checks": [
@@ -326,7 +367,9 @@
           ]
         },
         "scripts/validate_las.py": {
-          "gap": "LAS merge is tested; this separate inspection/conversion CLI needs null/unit and output checks."
+          "checks": [
+            "core-helpers"
+          ]
         }
       }
     },
@@ -344,11 +387,15 @@
       }
     },
     "mplstereonet": {
-      "checks": [],
-      "scope": "No dedicated scientific execution suite is mapped for this skill.",
+      "checks": [
+        "numerical-helpers"
+      ],
+      "scope": "Plane mean, eigenvalue concentration and fold-axis angle conventions.",
       "scripts": {
         "scripts/structural_analysis.py": {
-          "gap": "Structural helper needs orientation-convention and known-angle checks."
+          "checks": [
+            "numerical-helpers"
+          ]
         }
       }
     },
@@ -368,15 +415,20 @@
     "obspy": {
       "checks": [
         "seismic",
-        "field-waveform"
+        "field-waveform",
+        "core-helpers"
       ],
-      "scope": "Workflow filtering and field waveform/response checks; network/batch helpers not covered.",
+      "scope": "Waveform/response checks, offline miniSEED processing and simulated FDSN client.",
       "scripts": {
         "scripts/batch_process.py": {
-          "gap": "Waveform cases do not execute this batch/network helper; deterministic I/O coverage is missing."
+          "checks": [
+            "core-helpers"
+          ]
         },
         "scripts/fetch_earthquake.py": {
-          "gap": "Waveform cases do not execute this batch/network helper; deterministic I/O coverage is missing."
+          "checks": [
+            "core-helpers"
+          ]
         }
       }
     },
@@ -408,12 +460,15 @@
     },
     "pooch": {
       "checks": [
-        "collection"
+        "collection",
+        "core-helpers"
       ],
-      "scope": "Cached dataset integrity in collection cases; registry generator not covered.",
+      "scope": "Cached dataset integrity and registry generation with relative paths and hashes.",
       "scripts": {
         "scripts/create_registry.py": {
-          "gap": "Cached Pooch use is tested; registry-generation output and failure paths are unverified."
+          "checks": [
+            "core-helpers"
+          ]
         }
       }
     },
@@ -421,12 +476,15 @@
       "checks": [
         "models",
         "field-ert",
-        "ert-workflow"
+        "ert-workflow",
+        "model-helpers"
       ],
-      "scope": "Workflow inversion and layered diagnostics; standalone ERT CLI not covered.",
+      "scope": "Workflow inversion, ERT data filtering and mesh generation in the helper.",
       "scripts": {
         "scripts/ert_inversion.py": {
-          "gap": "Workflow inversion is tested; this standalone ERT helper is not exercised."
+          "checks": [
+            "model-helpers"
+          ]
         }
       }
     },
@@ -445,20 +503,28 @@
       "scripts": {}
     },
     "pylops": {
-      "checks": [],
-      "scope": "No dedicated scientific execution suite is mapped for this skill.",
+      "checks": [
+        "numerical-helpers"
+      ],
+      "scope": "Known convolution, transpose identity and recovery by five solvers on one trace.",
       "scripts": {
         "scripts/deconvolution.py": {
-          "gap": "Deconvolution helper needs independent forward/adjoint and recovery checks."
+          "checks": [
+            "numerical-helpers"
+          ]
         }
       }
     },
     "pyrolite": {
-      "checks": [],
-      "scope": "No dedicated scientific execution suite is mapped for this skill.",
+      "checks": [
+        "numerical-helpers"
+      ],
+      "scope": "Check plotted REE ratios against a scaled chondrite reference.",
       "scripts": {
         "scripts/geochemistry_plots.py": {
-          "gap": "Geochemistry helper needs composition/normalisation and plot-data checks."
+          "checks": [
+            "numerical-helpers"
+          ]
         }
       }
     },
@@ -466,12 +532,15 @@
       "checks": [
         "seismic",
         "models",
-        "loopstructural"
+        "loopstructural",
+        "core-helpers"
       ],
-      "scope": "Workflow grid/mesh export and readback; standalone visualization CLI not covered.",
+      "scope": "Workflow mesh exports and offscreen rendering of a synthetic surface.",
       "scripts": {
         "scripts/visualize_surface.py": {
-          "gap": "Workflow VTK exports are tested; this standalone surface CLI is not executed."
+          "checks": [
+            "core-helpers"
+          ]
         }
       }
     },
@@ -498,9 +567,10 @@
     "segyio": {
       "checks": [
         "io",
-        "seismic"
+        "seismic",
+        "core-helpers"
       ],
-      "scope": "Trace/time/header subsetting and workflow geometry; inspection CLI is a separate gap.",
+      "scope": "Subsetting, workflow geometry, inspection and header/time readback.",
       "scripts": {
         "scripts/extract_subset.py": {
           "checks": [
@@ -508,7 +578,9 @@
           ]
         },
         "scripts/inspect_segy.py": {
-          "gap": "Subset helper is tested; inspection CLI metadata/output contract is unverified."
+          "checks": [
+            "core-helpers"
+          ]
         }
       }
     },
@@ -521,56 +593,70 @@
     },
     "simpeg": {
       "checks": [
-        "models"
+        "models",
+        "model-helpers"
       ],
-      "scope": "Workflow forward/inverse branch and mesh export; standalone DC CLI not covered.",
+      "scope": "Workflow inversion and standalone DC forward scaling in a uniform half-space.",
       "scripts": {
         "scripts/dc_inversion.py": {
-          "gap": "Workflow SimPEG branch is tested; this standalone DC helper is not executed."
+          "checks": [
+            "model-helpers"
+          ]
         }
       }
     },
     "striplog": {
       "checks": [
-        "well-log"
+        "well-log",
+        "core-helpers"
       ],
-      "scope": "Workflow lithology intervals preserve invalid-sample gaps; standalone CLI not covered.",
+      "scope": "Workflow intervals, lithology summary and text export.",
       "scripts": {
         "scripts/create_striplog.py": {
-          "gap": "Workflow intervals are tested; this standalone striplog CLI lacks output checks."
+          "checks": [
+            "core-helpers"
+          ]
         }
       }
     },
     "using-geoscience-skills": {
       "checks": [],
-      "scope": "Routing inventory is structurally checked; no dedicated trigger/negative-case model evaluation recorded.",
+      "scope": "Bilingual positive and negative routing cases defined. No new live model score recorded.",
       "scripts": {}
     },
     "verde": {
       "checks": [
         "field-gnss",
         "climate",
-        "models"
+        "models",
+        "model-helpers"
       ],
-      "scope": "Related gridding/field/holdout checks; standalone gridding CLI not covered.",
+      "scope": "Field and holdout cases, linear gridding, projected NetCDF coordinates and distance masking.",
       "scripts": {
         "scripts/grid_data.py": {
-          "gap": "Related field/workflow fits are tested; this gridding CLI is not executed."
+          "checks": [
+            "model-helpers"
+          ]
         }
       }
     },
     "welly": {
       "checks": [
         "well-log",
-        "field-well"
+        "field-well",
+        "core-helpers"
       ],
-      "scope": "Domain/workflow curve operations, trajectories and field logs; standalone CLIs not covered.",
+      "scope": "Curves, trajectories, field logs, multi-well statistics and QC.",
       "scripts": {
         "scripts/project_stats.py": {
-          "gap": "Domain/workflow operations are tested; these separate well/project CLIs are unverified."
+          "checks": [
+            "core-helpers"
+          ]
         },
         "scripts/well_qc.py": {
-          "gap": "Domain/workflow operations are tested; these separate well/project CLIs are unverified."
+          "checks": [
+            "core-helpers"
+          ]
         }
       }
     },
@@ -589,9 +675,10 @@
     },
     "geological-modelling": {
       "checks": [
-        "models"
+        "models",
+        "loopstructural"
       ],
-      "scope": "Synthetic contact model and checked VTK grid handoffs.",
+      "scope": "GemPy contact and VTK export, LoopStructural unfaulted branch only.",
       "scripts": {}
     },
     "geophysical-inversion": {
@@ -646,20 +733,24 @@
     },
     "well-log-evaluation": {
       "checks": [
-        "well-log"
+        "well-log",
+        "dlis"
       ],
-      "scope": "Workflow QC, porosity/saturation, lithology intervals and geometry.",
+      "scope": "LAS evaluation and selected DLIS channels through QC, including rejected time indices and missing curves.",
       "scripts": {}
     },
     "xarray": {
       "checks": [
         "climate",
-        "collection"
+        "collection",
+        "core-helpers"
       ],
-      "scope": "Workflow calendars, coverage, NetCDF and labelled arrays; standalone climate CLI not covered.",
+      "scope": "Calendars, labelled arrays, workflow coverage and NetCDF CLI readback.",
       "scripts": {
         "scripts/climate_analysis.py": {
-          "gap": "Climate workflow is tested; this standalone climate helper is not executed."
+          "checks": [
+            "core-helpers"
+          ]
         }
       }
     }

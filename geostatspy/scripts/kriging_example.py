@@ -212,9 +212,13 @@ def back_transform(
     est: np.ndarray, tv: np.ndarray, tns: np.ndarray, zmin: float, zmax: float
 ) -> np.ndarray:
     """Back-transform kriging estimate to original units."""
-    est_flat = est.flatten()
-    original = geostats.backtr(est_flat, tv, tns, zmin=zmin, zmax=zmax)
-    return original.reshape(est.shape)
+    # Preserve the unestimated cells. Linear tails are bounded by the supplied limits.
+    result = np.full(est.shape, np.nan)
+    valid = np.isfinite(est) & (est != -999)
+    if valid.any():
+        samples = pd.DataFrame({"score": est[valid]})
+        result[valid] = geostats.backtr(samples, "score", tv, tns, zmin, zmax, 1, 1, 1, 1)
+    return result
 
 
 def plot_results(
@@ -246,7 +250,7 @@ def plot_results(
         grid_params["ymin"],
         grid_params["ymax"],
     ]
-    im = ax.imshow(est, extent=extent, origin="lower", cmap="viridis", aspect="auto")
+    im = ax.imshow(est, extent=extent, origin="upper", cmap="viridis", aspect="auto")
     ax.scatter(df["X"], df["Y"], c="white", s=10, edgecolors="k", lw=0.5)
     ax.set_xlabel("X")
     ax.set_ylabel("Y")
@@ -255,11 +259,11 @@ def plot_results(
 
     # Kriging variance
     ax = axes[1, 0]
-    im = ax.imshow(var, extent=extent, origin="lower", cmap="Reds", aspect="auto")
+    im = ax.imshow(var, extent=extent, origin="upper", cmap="Reds", aspect="auto")
     ax.scatter(df["X"], df["Y"], c="blue", s=10, edgecolors="k", lw=0.5)
     ax.set_xlabel("X")
     ax.set_ylabel("Y")
-    ax.set_title("Kriging Variance")
+    ax.set_title("Normal-score Kriging Variance")
     plt.colorbar(im, ax=ax)
 
     # Histogram comparison

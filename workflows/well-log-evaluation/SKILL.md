@@ -1,25 +1,26 @@
 ---
 name: well-log-evaluation
-description: |
-  Complete well log evaluation workflow from LAS/DLIS loading through QC,
-  petrophysical analysis, lithology classification, and visualization.
-  Use when performing formation evaluation from well log data.
+description: >-
+  Evaluate formations from LAS or DLIS logs by linking curve QC with porosity,
+  water saturation, lithology or well trajectories. For file inspection or
+  conversion alone, use lasio or dlisio.
 license: MIT
 metadata:
   skill_type: workflow
-  version: 1.0.2
+  version: 1.0.3
   author: Geoscience Skills
   tags: '["Well Logs", "Petrophysics", "LAS", "DLIS", "Formation Evaluation", "Workflow"]'
-  dependencies: '["lasio", "numpy", "pandas", "welly", "setuptools<81", "petropy", "striplog", "pyvista"]'
+  dependencies: '["lasio", "dlisio>=1.0.4", "numpy", "pandas", "welly", "setuptools<81", "petropy", "striplog", "pyvista"]'
   complements: '["lasio", "dlisio", "welly", "petropy", "striplog", "pyvista"]'
   workflow_role: analysis
 ---
 
 # Well Log Evaluation Workflow
 
-End-to-end pipeline for formation evaluation, from loading well log files
-through quality control, petrophysical analysis, lithology classification,
-and multi-dimensional visualization.
+Start with the available curves and run only the stages needed for the
+requested result. Select one reader (lasio for LAS, dlisio for DLIS). The
+example uses NumPy and pandas with welly for QC. PetroPy, striplog and
+PyVista are needed only for the corresponding optional branches.
 
 ## Skill Chain
 
@@ -47,10 +48,13 @@ lasio/dlisio     welly           petropy         striplog        pyvista
 
 ### Stage 1: Data Loading (lasio / dlisio)
 
-The LAS example below assumes depth in metres, GR in API, bulk density in
-g/cm³, and resistivity in ohm-m. Inspect the headers and convert other units
-before continuing. The DLIS block is an alternative inspection entrypoint;
-select a frame, map mnemonics, and supply the same units before Stage 2.
+Both readers must produce a dataframe `df` with increasing measured depth
+`DEPT` in metres, `GR` in API, `RHOB` in g/cm³ and `RT` in ohm-m. Verify
+units and nulls before Stage 2. Retain the source and conversion record.
+
+For DLIS, use the [frame selection and QC example](references/dlis-to-qc.md)
+to build `df` from explicitly identified scalar channels. Continue directly
+to Stage 2. For LAS, use the block below and convert any differing units.
 
 ```python
 import lasio
@@ -71,20 +75,6 @@ if (len(df) < 2 or not np.isfinite(df['DEPT']).all()
 # Inspect available curves
 print(las.curves.keys())  # ['DEPT', 'GR', 'RHOB', 'NPHI', 'RT', 'DT']
 well_name = las.well['WELL'].value
-```
-
-```python
-import dlisio
-
-# Load DLIS file (for modern well data)
-with dlisio.dlis.load('well_B.dlis') as files:
-    f = files[0]
-    for frame in f.frames:
-        print(frame.name, [ch.name for ch in frame.channels])
-    # Extract channels to numpy arrays
-    frame = f.frames[0]
-    depth = frame.channels[0].curves()
-    gr = frame.channels[1].curves()
 ```
 
 ### Stage 2: QC and Preparation (welly)

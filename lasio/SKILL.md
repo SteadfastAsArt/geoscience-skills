@@ -1,15 +1,12 @@
 ---
 name: lasio
-description: |
-  Read, write, and manipulate LAS (Log ASCII Standard) well log files for borehole
-  geophysical and petrophysical data. Use when the agent needs to: (1) Read/parse LAS
-  1.2 or 2.0 files, (2) Extract well headers or curve data, (3) Convert LAS to
-  DataFrame/CSV/Excel, (4) Create new LAS files from arrays, (5) Modify existing
-  LAS files, (6) Handle problematic or malformed LAS files, (7) Batch process
-  multiple well files.
+description: >-
+  Inspect, repair, convert or write LAS well logs, including headers, curve units,
+  depth samples and null values. Use welly for multi-well curve processing and
+  well-log-evaluation for formation evaluation.
 license: MIT
 metadata:
-  version: 1.0.2
+  version: "1.0.3"
   author: Geoscience Skills
   tags: '["Well Logs", "LAS", "Petrophysics", "Data I/O", "Lasio", "CWLS", "Wireline", "Borehole"]'
   dependencies: '["lasio>=0.30", "numpy", "pandas"]'

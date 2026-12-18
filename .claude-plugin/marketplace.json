@@ -25,8 +25,8 @@
       "skills": [
         "./bruges"
       ],
-      "description": "Geophysical equations and rock physics calculations for seismic analysis. Use when the agent needs to: (1) Calculate AVO responses (Zoeppritz, Shuey, Aki-Richards), (2) Perform Gassmann fluid substitution, (3) Generate seismic wavelets (Ricker, Ormsby), (4) Compute reflectivity and synthetic seismograms, (5) Calculate elastic moduli from velocities, (6) Apply Gardner/Castagna empirical relations, (7) Model rock physics effects.",
-      "version": "1.0.2"
+      "description": "Compute elastic moduli, Gassmann fluid substitution, Zoeppritz reflectivity, AVO approximations or seismic wavelets with Bruges. Use rock-physics-avo for a complete log-to-synthetic analysis.",
+      "version": "1.0.3"
     },
     {
       "name": "climate-analysis",
@@ -45,8 +45,8 @@
       "skills": [
         "./devito"
       ],
-      "description": "Symbolic PDE solver with automatic code generation for finite-difference computations. Use when the agent needs to: (1) Perform seismic wave propagation modeling, (2) Implement acoustic or elastic wave equations, (3) Run forward modeling for shot gathers, (4) Set up Full Waveform Inversion (FWI) workflows, (5) Implement Reverse Time Migration (RTM), (6) Create absorbing boundary conditions, (7) Generate optimized stencil code for CPUs/GPUs, (8) Solve custom PDEs with finite differences.",
-      "version": "1.0.1"
+      "description": "Build and run symbolic finite-difference PDE operators with Devito. Use for wave propagation, stencil design, source injection and receiver sampling on numerical grids.",
+      "version": "1.0.2"
     },
     {
       "name": "disba",
@@ -55,8 +55,8 @@
       "skills": [
         "./disba"
       ],
-      "description": "Compute Rayleigh and Love wave phase/group dispersion and sensitivity kernels for one-dimensional isotropic layered Earth models. Use when forward modelling velocity profiles, comparing layered models, or preparing numerical derivatives for a separately defined inversion. Does not extract observed dispersion from waveforms or perform tomography.",
-      "version": "1.0.2"
+      "description": "Predict Rayleigh or Love wave dispersion and sensitivity kernels for layered 1D velocity models. Use for forward curves, not for picking observed arrivals or fitting tomography.",
+      "version": "1.0.3"
     },
     {
       "name": "discretize",
@@ -75,8 +75,8 @@
       "skills": [
         "./dlisio"
       ],
-      "description": "Read and parse DLIS (Digital Log Interchange Standard) and LIS (Log Information Standard) well log files. Use when the agent needs to: (1) Read/parse DLIS or LIS files, (2) Extract well log curves as numpy arrays, (3) Access file metadata and origin information, (4) Handle multi-frame or multi-file DLIS, (5) Convert DLIS to LAS or DataFrame, (6) Work with RP66 format well logs, (7) Process array or image log data.",
-      "version": "1.0.2"
+      "description": "Inspect DLIS or LIS well logs, identify logical files, frames and channels, and extract scalar or array curves with units. Use lasio for LAS text files.",
+      "version": "1.0.3"
     },
     {
       "name": "ensaio",
@@ -105,8 +105,8 @@
       "skills": [
         "./gemgis"
       ],
-      "description": "Spatial data processing for geological modelling with GemPy. Use when the agent needs to: (1) Prepare spatial data for GemPy models, (2) Extract interface points from geological maps, (3) Process orientations/dip measurements, (4) Sample DEMs along profiles or cross-sections, (5) Convert between GIS formats and GemPy inputs, (6) Clip/transform vector/raster data for modeling, (7) Create model extents from geospatial bounds.",
-      "version": "1.0.2"
+      "description": "Prepare GIS layers, DEMs, contacts, orientations and boreholes for geological modelling. Use GemGIS to extract or transform spatial constraints before fitting a 3D model.",
+      "version": "1.0.3"
     },
     {
       "name": "gempy",
@@ -115,8 +115,8 @@
       "skills": [
         "./gempy"
       ],
-      "description": "3D structural geological modeling using implicit methods. Create geological models with faults, folds, and unconformities from surface points and orientations. Use when the agent needs to: (1) Build 3D geological models from surface contacts and orientations, (2) Model faults, unconformities, or intrusions, (3) Compute and visualize subsurface geology, (4) Export models to VTK or numpy arrays, (5) Generate gravity forward models, (6) Create cross-sections or 3D visualizations.",
-      "version": "1.0.1"
+      "description": "Build, compute and export implicit 3D geological models in GemPy from contacts and orientations. Use gemgis for GIS preprocessing and loopstructural for structural frames.",
+      "version": "1.0.2"
     },
     {
       "name": "geolime",
@@ -135,8 +135,8 @@
       "skills": [
         "./workflows/geological-modelling"
       ],
-      "description": "3D geological modelling workflow from spatial data preparation through implicit surface modelling and 3D visualization. Use when building geological models from surface data, boreholes, or GIS inputs.",
-      "version": "1.0.2"
+      "description": "Build and validate 3D geological models from mapped contacts, boreholes or GIS data. Use for workflows linking spatial preparation, GemPy or LoopStructural modelling, and model checks or VTK export.",
+      "version": "1.0.3"
     },
     {
       "name": "geophysical-inversion",
@@ -155,8 +155,8 @@
       "skills": [
         "./geostatspy"
       ],
-      "description": "GSLIB-inspired geostatistics library for variogram analysis, kriging, and simulation. Use when the agent needs to: (1) Calculate experimental variograms, (2) Fit variogram models, (3) Perform simple/ordinary kriging, (4) Run sequential Gaussian simulation (SGSIM), (5) Apply normal score transforms, (6) Decluster spatial data, (7) Generate multiple realizations for uncertainty.",
-      "version": "1.0.1"
+      "description": "Use GeostatsPy for GSLIB-style kriging, normal scores, declustering and sequential Gaussian simulation (SGSIM). For ordinary kriging with spatial holdout and prediction variance, consider scikit-gstat.",
+      "version": "1.0.2"
     },
     {
       "name": "gnnwr",
@@ -165,8 +165,8 @@
       "skills": [
         "./gnnwr"
       ],
-      "description": "Spatial and spatiotemporal regression with GNNWR (Geographically Neural Network Weighted Regression). Use when the agent needs to: (1) Build spatially varying coefficient regression models, (2) Analyze geographic non-stationarity in spatial data, (3) Generate spatial coefficient maps for publication, (4) Run spatiotemporal regression with GTNNWR, (5) Scale geographically weighted regression to large datasets (N > 10k) with KNN mode, (6) Diagnose spatial model performance with F-tests, AIC, and residual maps.",
-      "version": "1.0.1"
+      "description": "Fit geographically weighted neural regression with GNNWR or GTNNWR to model spatial or spatiotemporal non-stationarity. Use for local coefficient maps, neighbourhood selection and residual diagnostics.",
+      "version": "1.0.2"
     },
     {
       "name": "gprpy",
@@ -185,8 +185,8 @@
       "skills": [
         "./harmonica"
       ],
-      "description": "Gravity and magnetic data processing and forward modelling using Fatiando a Terra. Use when the agent needs to: (1) Compute gravity forward models (point masses, prisms, tesseroids), (2) Apply terrain/Bouguer corrections, (3) Grid scattered potential field data with equivalent sources, (4) Perform upward/downward continuation, (5) Calculate magnetic anomalies from magnetized bodies, (6) Apply derivative filters (gradients, tilt angle), (7) Process regional or local gravity surveys.",
-      "version": "1.0.1"
+      "description": "Correct gravity observations, model gravity and magnetic fields or fit equivalent sources with Harmonica. Use boule for reference ellipsoid calculations and simpeg for survey inversion.",
+      "version": "1.0.2"
     },
     {
       "name": "hydrogeological-analysis",
@@ -205,8 +205,8 @@
       "skills": [
         "./landlab"
       ],
-      "description": "Landscape evolution and surface process modelling in Python. Build 2D numerical models for erosion, hydrology, soil transport, and geomorphology. Use when the agent needs to: (1) Model landscape evolution over time, (2) Simulate river/stream erosion, (3) Route water flow across terrain, (4) Model hillslope diffusion processes, (5) Simulate weathering and soil production, (6) Analyze drainage networks, (7) Combine multiple geomorphic processes, (8) Load/save DEM data for modeling.",
-      "version": "1.0.1"
+      "description": "Simulate landscape evolution on Landlab grids. Use for DEM drainage routing, flow accumulation, diffusion, uplift and stream-power erosion with specified boundaries.",
+      "version": "1.0.2"
     },
     {
       "name": "lasio",
@@ -215,8 +215,8 @@
       "skills": [
         "./lasio"
       ],
-      "description": "Read, write, and manipulate LAS (Log ASCII Standard) well log files for borehole geophysical and petrophysical data. Use when the agent needs to: (1) Read/parse LAS 1.2 or 2.0 files, (2) Extract well headers or curve data, (3) Convert LAS to DataFrame/CSV/Excel, (4) Create new LAS files from arrays, (5) Modify existing LAS files, (6) Handle problematic or malformed LAS files, (7) Batch process multiple well files.",
-      "version": "1.0.2"
+      "description": "Inspect, repair, convert or write LAS well logs, including headers, curve units, depth samples and null values. Use welly for multi-well curve processing and well-log-evaluation for formation evaluation.",
+      "version": "1.0.3"
     },
     {
       "name": "loopstructural",
@@ -225,8 +225,8 @@
       "skills": [
         "./loopstructural"
       ],
-      "description": "Build 3D geological models with implicit surfaces, faults, folds, and stratigraphic constraints from structural geology data. Use when the agent needs to: (1) Build 3D geological models from structural data, (2) Model fault networks and displacements, (3) Create folded geology representations, (4) Interpolate geological surfaces, (5) Export models to VTK for visualization, (6) Perform uncertainty analysis on geological models, (7) Evaluate model values on grids.",
-      "version": "1.0.2"
+      "description": "Interpolate geological features and structural frames with LoopStructural. Use for constrained foliations, faults and folds when geometry and event order are available.",
+      "version": "1.0.3"
     },
     {
       "name": "mplstereonet",
@@ -235,8 +235,8 @@
       "skills": [
         "./mplstereonet"
       ],
-      "description": "Stereonet plots for structural geology using matplotlib. Create lower-hemisphere stereographic projections for orientation data. Use when the agent needs to: (1) Create stereonet plots for structural data, (2) Plot planes as great circles or poles, (3) Plot lineations with trend/plunge, (4) Generate density contours for orientations, (5) Calculate mean orientations and statistics, (6) Analyze fold axes with pi-diagrams, (7) Convert between strike/dip and trend/plunge formats.",
-      "version": "1.0.1"
+      "description": "Plot structural orientations on stereonets, convert strike and dip to poles, and analyse lineations, density or fold axes with mplstereonet.",
+      "version": "1.0.2"
     },
     {
       "name": "mtpy",
@@ -265,8 +265,8 @@
       "skills": [
         "./obspy"
       ],
-      "description": "Seismology data processing with ObsPy. Helps with reading seismic waveforms, filtering/processing time series, fetching data from FDSN services, and earthquake analysis. Use when the agent needs to: (1) Read seismic data formats (MiniSEED, SAC, GSE2, SEGY), (2) Filter or process waveforms, (3) Fetch data from IRIS/USGS/FDSN services, (4) Search for earthquakes by magnitude/location, (5) Plot seismograms or spectrograms, (6) Remove instrument response, (7) Analyze station metadata.",
-      "version": "1.0.1"
+      "description": "Process seismograms, earthquake catalogs and station responses with ObsPy. Use for miniSEED, SAC, StationXML, FDSN queries and waveform filtering. Use segyio for exact SEG-Y trace edits.",
+      "version": "1.0.2"
     },
     {
       "name": "pastas",
@@ -275,8 +275,8 @@
       "skills": [
         "./pastas"
       ],
-      "description": "Groundwater time series analysis and modelling using transfer function noise models. Use when the agent needs to: (1) Analyze groundwater level time series, (2) Model well responses to precipitation/pumping, (3) Calibrate aquifer parameters from head data, (4) Forecast or hindcast groundwater levels, (5) Decompose hydrological signals into components, (6) Compare response functions, (7) Perform model diagnostics and uncertainty analysis.",
-      "version": "1.0.2"
+      "description": "Model groundwater head responses to rainfall, evaporation and pumping with Pastas. Use for stress time series, response functions and hindcast diagnostics. Use flopy for MODFLOW budgets.",
+      "version": "1.0.3"
     },
     {
       "name": "petropy",
@@ -285,8 +285,8 @@
       "skills": [
         "./petropy"
       ],
-      "description": "Configure PetroPy fluid-property and multimineral formation evaluation from normalized LAS well logs. Use for calibrated porosity, water saturation, mineral and pore-volume estimation, missing-sample handling, and explicitly defined pay intervals. Requires documented log units, fluid parameters and mineral endpoints; standalone permeability correlations need separate methods.",
-      "version": "1.0.2"
+      "description": "Run calibrated PetroPy fluid and multimineral calculations on normalized LAS logs. Check log units, fluid parameters and mineral endpoints before estimating porosity, water saturation or pay intervals.",
+      "version": "1.0.3"
     },
     {
       "name": "pooch",
@@ -295,8 +295,8 @@
       "skills": [
         "./pooch"
       ],
-      "description": "Data file fetching and caching for geoscience applications. Download sample datasets with automatic caching, checksum verification, and multiple download sources. Use when the agent needs to: (1) Download datasets from URLs or DOIs, (2) Cache files locally with automatic verification, (3) Verify file integrity with SHA256/MD5 hashes, (4) Extract compressed archives (ZIP, TAR, GZIP), (5) Create data registries for reproducible workflows, (6) Fetch from Zenodo or other repositories.",
-      "version": "1.0.1"
+      "description": "Fetch and cache data files with Pooch using known hashes, registries and versioned URLs. Use ensaio for named Fatiando datasets.",
+      "version": "1.0.2"
     },
     {
       "name": "pygimli",
@@ -305,8 +305,8 @@
       "skills": [
         "./pygimli"
       ],
-      "description": "Multi-method geophysical modelling and inversion framework. Use when the agent needs to: (1) Perform electrical resistivity tomography (ERT) inversion, (2) Run seismic refraction tomography (SRT), (3) Model induced polarization (IP) data, (4) Simulate ground penetrating radar (GPR), (5) Create finite element meshes for geophysical problems, (6) Perform joint inversions of multiple datasets, (7) Forward model geophysical responses, (8) Analyze time-lapse monitoring data.",
-      "version": "1.0.1"
+      "description": "Model or invert near-surface ERT, IP and seismic refraction surveys with pyGIMLi. Use for survey geometry, mesh creation, data errors and inversion diagnostics.",
+      "version": "1.0.2"
     },
     {
       "name": "pygmt",
@@ -335,8 +335,8 @@
       "skills": [
         "./pylops"
       ],
-      "description": "Linear operators for large-scale inverse problems with matrix-free representations. Use when the agent needs to: (1) Define linear operators for forward/adjoint operations, (2) Solve inverse problems (deconvolution, imaging, tomography), (3) Apply signal processing transforms (FFT, convolution, derivatives), (4) Compose operators for complex workflows, (5) Perform regularized inversion with smoothness or sparsity constraints, (6) Process seismic or image data at scale.",
-      "version": "1.0.1"
+      "description": "Build matrix-free linear operators, verify adjoints and solve inverse problems with PyLops. Use for deconvolution, regularization and sparse recovery.",
+      "version": "1.0.2"
     },
     {
       "name": "pyrolite",
@@ -345,8 +345,8 @@
       "skills": [
         "./pyrolite"
       ],
-      "description": "Geochemistry data analysis and visualization for igneous, metamorphic, and sedimentary rocks. Use when the agent needs to: (1) Create ternary diagrams for compositional data, (2) Plot REE spider diagrams with normalization, (3) Build TAS or other classification diagrams, (4) Apply log-ratio transforms to compositional data, (5) Calculate CIPW norms, (6) Generate Harker variation diagrams, (7) Compute element ratios and anomalies.",
-      "version": "1.0.1"
+      "description": "Analyse geochemical compositions with pyrolite. Use for chondrite-normalized REE patterns, multielement spider diagrams, ratios, ternary plots and rock classification.",
+      "version": "1.0.2"
     },
     {
       "name": "pyvista",
@@ -355,8 +355,8 @@
       "skills": [
         "./pyvista"
       ],
-      "description": "3D visualization and mesh analysis for geoscience data using PyVista/VTK. Use when the agent needs to: (1) Create 3D visualizations of geological models, (2) Render seismic volumes or voxel data, (3) Visualize point clouds or well paths, (4) Plot surfaces and meshes in 3D, (5) Read/write VTK, STL, OBJ files, (6) Create cross-sections through 3D models, (7) Export publication-quality figures or interactive HTML.",
-      "version": "1.0.1"
+      "description": "Read, inspect, render and export VTK meshes and volumes with PyVista. Use for 3D slices, surfaces, point clouds and cell or point attributes.",
+      "version": "1.0.2"
     },
     {
       "name": "rock-physics-avo",
@@ -385,8 +385,8 @@
       "skills": [
         "./scikit-gstat"
       ],
-      "description": "Estimate and diagnose variograms, perform ordinary kriging, and validate spatial interpolation with SciKit-GStat. Use for empirical or directional variograms, covariance-model comparison and kriging prediction/variance; use PyKrige or GSTools when the task requires universal kriging or external drift.",
-      "version": "1.0.2"
+      "description": "Fit and compare variograms, predict by ordinary kriging with variance, and validate with spatial holdouts in SciKit-GStat. Choose a drift-capable solver for universal kriging.",
+      "version": "1.0.3"
     },
     {
       "name": "segyio",
@@ -395,8 +395,8 @@
       "skills": [
         "./segyio"
       ],
-      "description": "Read, write, and manipulate SEG-Y seismic data files. Fast C library with Python bindings for trace, header, inline, and crossline access. Use when the agent needs to: (1) Read/inspect SEG-Y files, (2) Extract trace data or headers, (3) Access 3D survey data by inline/crossline, (4) Create new SEG-Y files from arrays, (5) Modify existing SEG-Y files, (6) Extract subsets of seismic data, (7) Read/write Seismic Unix format.",
-      "version": "1.0.2"
+      "description": "Read or edit SEG-Y and Seismic Unix files at trace level. Use for exact sample, header or trace-order preservation and subsets. Use segysak for labelled lazy seismic cubes.",
+      "version": "1.0.3"
     },
     {
       "name": "segysak",
@@ -425,8 +425,8 @@
       "skills": [
         "./simpeg"
       ],
-      "description": "Simulation and Parameter Estimation in Geophysics. Framework for geophysical forward modeling and inversion. Use when the agent needs to: (1) Run geophysical inversions (DC resistivity, magnetics, gravity, EM), (2) Create forward models for potential fields or electromagnetic methods, (3) Build survey geometries and receiver configurations, (4) Design mesh discretizations for simulations, (5) Apply regularization and optimization to inverse problems, (6) Model subsurface physical properties from geophysical data.",
-      "version": "1.0.1"
+      "description": "Simulate or invert DC resistivity, electromagnetic, gravity or magnetic surveys with SimPEG. Use for physical-property maps, data misfit, regularization and inversion directives.",
+      "version": "1.0.2"
     },
     {
       "name": "striplog",
@@ -435,8 +435,8 @@
       "skills": [
         "./striplog"
       ],
-      "description": "Create, visualize, and analyze lithological and stratigraphic logs for well data. Use when the agent needs to: (1) Create lithology columns from depth intervals, (2) Parse geological descriptions into structured logs, (3) Visualize stratigraphic columns with patterns and colors, (4) Perform well-to-well correlations, (5) Extract statistics like net-to-gross ratios, (6) Define rock type lexicons and legends, (7) Export lithology data to CSV/LAS/JSON.",
-      "version": "1.0.1"
+      "description": "Build, correlate, merge and plot lithology or stratigraphic intervals from depths and descriptions. Use welly for continuous log curves.",
+      "version": "1.0.2"
     },
     {
       "name": "using-geoscience-skills",
@@ -445,8 +445,8 @@
       "skills": [
         "./using-geoscience-skills"
       ],
-      "description": "Discover and compose geoscience skills for Python coding tasks. Use when choosing a geoscience library, finding a skill for a data format or method, or planning work across seismic, well logs, geological modelling, inversion, and other geoscience domains.",
-      "version": "1.0.2"
+      "description": "Choose geoscience libraries or combine skills when the tool or workflow is unclear. For one known library or an established workflow, use its skill directly.",
+      "version": "1.0.3"
     },
     {
       "name": "verde",
@@ -455,8 +455,8 @@
       "skills": [
         "./verde"
       ],
-      "description": "Spatial data gridding and interpolation with a machine-learning style API. Process geographic and Cartesian point data onto regular grids. Use when the agent needs to: (1) Grid scattered spatial data onto regular grids, (2) Interpolate point data using splines, linear, or cubic methods, (3) Process geographic coordinates with projections, (4) Reduce large datasets using block averaging, (5) Remove polynomial trends from spatial data, (6) Cross-validate gridding parameters, (7) Create processing pipelines with Chain, (8) Grid vector data like GPS velocities.",
-      "version": "1.0.1"
+      "description": "Grid scattered geographic or Cartesian observations with Verde. Use for projected splines, block reduction, trend removal and cross-validation of scalar or GNSS vector fields.",
+      "version": "1.0.2"
     },
     {
       "name": "well-log-evaluation",
@@ -465,8 +465,8 @@
       "skills": [
         "./workflows/well-log-evaluation"
       ],
-      "description": "Complete well log evaluation workflow from LAS/DLIS loading through QC, petrophysical analysis, lithology classification, and visualization. Use when performing formation evaluation from well log data.",
-      "version": "1.0.2"
+      "description": "Evaluate formations from LAS or DLIS logs by linking curve QC with porosity, water saturation, lithology or well trajectories. For file inspection or conversion alone, use lasio or dlisio.",
+      "version": "1.0.3"
     },
     {
       "name": "welly",
@@ -475,8 +475,8 @@
       "skills": [
         "./welly"
       ],
-      "description": "Subsurface well data analysis toolkit for loading, processing, and analyzing well logs, projects, and formation tops. Built on lasio with enhanced curve processing. Use when the agent needs to: (1) Load wells from LAS files with metadata, (2) Work with multi-well Projects, (3) Process curves (despike, smooth, resample, normalize), (4) Manage formation tops, (5) Export well data to DataFrame/LAS/CSV, (6) Perform cross-well analysis and QC.",
-      "version": "1.0.2"
+      "description": "Process well curves and multi-well projects with welly. Use for despiking, resampling, formation tops and cross-well QC. Use lasio for LAS file inspection alone.",
+      "version": "1.0.3"
     },
     {
       "name": "xarray",
@@ -485,8 +485,8 @@
       "skills": [
         "./xarray"
       ],
-      "description": "N-dimensional labeled arrays for geoscience data. Read/write NetCDF, work with climate and oceanographic datasets, perform multi-dimensional analysis with labeled coordinates. Use when the agent needs to: (1) Read/write NetCDF or Zarr files, (2) Work with multidimensional arrays with labeled dimensions, (3) Analyze climate, ocean, or atmosphere data, (4) Compute temporal aggregations (daily/monthly/annual means), (5) Perform area-weighted statistics, (6) Process large datasets with Dask, (7) Apply CF conventions to scientific data.",
-      "version": "1.0.1"
+      "description": "Open and transform labelled NetCDF, HDF5, Zarr or GRIB arrays. Use xarray for coordinate alignment, selections, aggregation and lazy computation. Use climate-analysis for climatology and validation.",
+      "version": "1.0.2"
     }
   ]
 }

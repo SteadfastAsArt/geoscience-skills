@@ -1,13 +1,12 @@
 ---
 name: scikit-gstat
 description: >-
-  Estimate and diagnose variograms, perform ordinary kriging, and validate spatial
-  interpolation with SciKit-GStat. Use for empirical or directional variograms,
-  covariance-model comparison and kriging prediction/variance; use PyKrige or
-  GSTools when the task requires universal kriging or external drift.
+  Fit and compare variograms, predict by ordinary kriging with variance, and
+  validate with spatial holdouts in SciKit-GStat. Choose a drift-capable solver
+  for universal kriging.
 license: MIT
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
   author: Geoscience Skills
   tags: '["Geostatistics", "Variogram", "Kriging", "Spatial Statistics", "Directional Analysis"]'
   dependencies: '["scikit-gstat>=1.0.0", "numpy", "scipy", "scikit-learn", "pandas", "matplotlib"]'

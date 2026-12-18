@@ -1,15 +1,12 @@
 ---
 name: pastas
-description: |
-  Groundwater time series analysis and modelling using transfer function noise
-  models. Use when the agent needs to: (1) Analyze groundwater level time series,
-  (2) Model well responses to precipitation/pumping, (3) Calibrate aquifer
-  parameters from head data, (4) Forecast or hindcast groundwater levels,
-  (5) Decompose hydrological signals into components, (6) Compare response
-  functions, (7) Perform model diagnostics and uncertainty analysis.
+description: >-
+  Model groundwater head responses to rainfall, evaporation and pumping with
+  Pastas. Use for stress time series, response functions and hindcast diagnostics.
+  Use flopy for MODFLOW budgets.
 license: MIT
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
   author: Geoscience Skills
   tags: '["Groundwater", "Hydrology", "Time Series", "Transfer Function", "Well Response"]'
   dependencies: '["pastas>=2.0,<2.1", "pandas>=2.2,<4", "scipy>=1.16,<2", "tqdm"]'

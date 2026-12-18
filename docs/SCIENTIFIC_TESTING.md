@@ -11,6 +11,26 @@ bundled script to declared checks or explicit gaps. Its scopes distinguish
 standalone scripts from library use inside a workflow. The inventory validator
 does not execute tests or establish that mapped tests passed.
 
+## Helper and workflow regression checks
+
+Four local environments ran 169 checks without skips. The core environment
+ran 96 (including three fixture readbacks) and the domain audit ran 28 on
+Windows. The models environment ran 38 and the numerical helpers ran seven
+in Ubuntu under WSL. The remaining environments were outside this run.
+
+The helper suites exercise 23 previously unmapped scripts. See
+[core](../tests/science/test_core_helpers.py) for local I/O, output readbacks
+and simulated FDSN responses, [models](../tests/science/test_model_helpers.py)
+for grid order, input checks, survey physics and projected output, and
+[numerical helpers](../tests/science/test_numerical_helpers.py) for known
+solutions and physical limits. Coverage includes selected functions and CLI
+paths. Live services, full inversion recovery and all format variants require
+separate evidence.
+
+The DLIS audit follows a selected depth-indexed frame through the actual
+well-log QC example. The structural audit checks an unfaulted interpolation.
+Modelling an observed fault or fold requires separate input constraints.
+
 ## Isolated environments
 
 Use a fresh path for each environment. Do not install this catalog into a user's
@@ -18,8 +38,9 @@ global Python environment, or combine all requirements into one lockfile.
 
 | Environment | Python | Baseline | Suites |
 | --- | --- | --- | --- |
-| Core | 3.12 | [requirements-core.txt](../tests/science/requirements-core.txt) | I/O, seismic, well logs, Bruges/disba, field well/waveform, evaluation-fixture readback |
-| Models | 3.12 | [requirements-models.txt](../tests/science/requirements-models.txt) | GemPy/SimPEG/pyGIMLi examples, GNSS, field ERT |
+| Core | 3.12 | [requirements-core.txt](../tests/science/requirements-core.txt) | I/O, seismic, well logs, Bruges/disba, field well/waveform, evaluation-fixture readback, core helper CLIs |
+| Models | 3.12 | [requirements-models.txt](../tests/science/requirements-models.txt) | GemPy/SimPEG/pyGIMLi examples, GNSS, field ERT, modelling helpers |
+| Helpers | 3.12 | [requirements-helpers.txt](../tests/science/requirements-helpers.txt) | Seven numerical scripts. Install a C compiler for Devito. |
 | Domain audits | 3.11 | [requirements-audits.txt](../tests/science/requirements-audits.txt) | DLIS, GIS/DEM, LoopStructural |
 | PetroPy | 3.11 | [requirements-audits-petropy.txt](../tests/science/requirements-audits-petropy.txt) | Configured fluid and multimineral examples with compatible lasio |
 | New collection | 3.12 | [requirements-collection.txt](../tests/science/requirements-collection.txt) | FloPy/MODFLOW, discretize, SEGY-SAK, Pyleoclim, Boule, Ensaio and legacy RockHound parser |
@@ -217,7 +238,7 @@ plotted values as well as exported files. This fixes incorrect tuple-return,
 scikit-learn cross-validation and positional-parameter examples.
 
 The full lightweight suite now has **74 passing tests**, including coverage
-inventory and runner failure-path checks. Current inventory totals **293 tests**:
+inventory and runner failure-path checks. The inventory at that point contained **293 tests**.
 216 scientific across eleven environments, 3 fixture readbacks and 74 lightweight
 checks. This local follow-up reran the 12 geostatistics and 74 lightweight tests;
 it does not replace the historical results with a claim that all eleven

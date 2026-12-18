@@ -12,12 +12,13 @@ import tempfile
 import unittest
 
 from dlisio import dlis
-from dliswriter import enums
+from dliswriter import DLISFile, enums
 import lasio
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / 'tests/fixtures/domain_audits/dlis/synthetic.dlis'
+WORKFLOW = ROOT / 'workflows/well-log-evaluation'
 
 
 def load_module(name, path):
@@ -32,12 +33,40 @@ GENERATOR = load_module('dlis_fixture', 'tests/fixtures/domain_audits/dlis/gener
 
 
 def example(path, heading):
-    text = (ROOT / path).read_text()
+    text = (ROOT / path).read_text(encoding='utf-8')
     section = re.search(rf'^## {re.escape(heading)}\n(.*?)(?=^## |\Z)', text, re.M | re.S)
     block = re.search(r'^```python\n(.*?)^```', section[1], re.M | re.S)
     namespace = {}
     exec(compile(block[1], str(path), 'exec'), namespace)
     return namespace
+
+
+def formation_example(directory):
+    """Execute the DLIS reference, including its sample mapping, on binary RP66."""
+    path = Path(directory) / 'formation.dlis'
+    depth = 1000. + np.arange(41) * .5
+    file = DLISFile()
+    logical = file.add_logical_file()
+    logical.add_origin('SYNTHETIC', well_name='Formation test')
+    first = logical.add_channel('OTHER_DEPTH', data=depth, units='m')
+    logical.add_frame('OTHER', channels=(first,), index_type=enums.FrameIndexType.BOREHOLE_DEPTH)
+    rt = np.full(41, 5.)
+    rt[7:9] = [-999.25, np.nan]
+    channels = (
+        logical.add_channel('DEPTH', data=depth, units='m'),
+        logical.add_channel('RT', data=rt, units='ohm.m'),
+        logical.add_channel('RHOB', data=np.full(41, 2.32), units='g/cm3'),
+        logical.add_channel('GR', data=np.full(41, 70.), units='gAPI', origin_reference=2),
+        logical.add_channel('IMAGE', data=np.ones((41, 4)), units='gAPI'),
+        logical.add_channel('DENSITY', data=np.full(41, 2320.), units='kg/m3'),
+    )
+    logical.add_frame('TARGET', channels=channels, index_type=enums.FrameIndexType.BOREHOLE_DEPTH)
+    file.write(str(path))
+    reference = WORKFLOW / 'references/dlis-to-qc.md'
+    ns = {'path': path}
+    for block in re.findall(r'^```python\n(.*?)^```', reference.read_text(encoding='utf-8'), re.M | re.S):
+        exec(compile(block, str(reference), 'exec'), ns)
+    return ns
 
 
 class DlisExamples(unittest.TestCase):
@@ -58,6 +87,39 @@ class DlisExamples(unittest.TestCase):
         self.assertEqual([(r['logical_file'], r['frame']) for r in rows], [(0, 0), (0, 1), (1, 0)])
         self.assertEqual(rows[0]['index_type'], 'BOREHOLE-DEPTH')
         self.assertEqual(rows[0]['channels'][-1][1:], ('mV', [4]))
+
+    def test_workflow_selected_dlis_frame_reaches_welly_qc(self):
+        ns = formation_example(self.temp.name)
+        rows = ns['inventory'](ns['path'])
+        self.assertEqual([row[2] for row in rows], ['OTHER', 'TARGET'])
+        self.assertEqual(ns['df']['RT'][7], -999.25)
+        ns['df'] = ns['read_qc_frame'](ns['path'], 0, 1, ns['mapping'], nulls={'RT': -999.25})
+        self.assertTrue(ns['df']['RT'].isna()[7:9].all())
+        skill = WORKFLOW / 'SKILL.md'
+        stage = skill.read_text(encoding='utf-8').split('### Stage 2:', 1)[1]
+        exec(compile(stage.split('```python\n', 1)[1].split('```', 1)[0], str(skill), 'exec'), ns)
+        df = ns['df']
+        np.testing.assert_allclose(df['DEPT'], 1000. + np.arange(41) * .5)
+        np.testing.assert_allclose(df['GR'], 70.)
+        np.testing.assert_allclose(df['RHOB'], 2.32)
+        np.testing.assert_allclose(df.loc[df['QC_VALID'], 'RT'], 5.)
+        np.testing.assert_array_equal(np.flatnonzero(~df['QC_VALID']), [7, 8])
+
+    def test_workflow_rejects_wrong_index_missing_identity_arrays_and_wrong_units(self):
+        ns = formation_example(self.temp.name)
+        read = ns['read_qc_frame']
+        for key, value, error in [
+            ('DEPT', 'T.CHANNEL-I.OTHER_DEPTH-O.0-C.0', 'index channel'),
+            ('GR', 'GR', 'fingerprint missing'),
+            ('GR', 'T.CHANNEL-I.IMAGE-O.0-C.0', 'scalar'),
+            ('RHOB', 'T.CHANNEL-I.DENSITY-O.0-C.0', 'RHOB units'),
+        ]:
+            with self.subTest(key=key, value=value), self.assertRaisesRegex(ValueError, error):
+                read(ns['path'], 0, 1, {**ns['mapping'], key: value})
+        with self.assertRaisesRegex(ValueError, 'index channel'):
+            read(ns['path'], 0, 0, ns['mapping'])
+        with self.assertRaisesRegex(ValueError, 'indices'):
+            read(ns['path'], -1, 1, ns['mapping'])
 
     def test_documentation_keeps_array_shape_identity_and_nan_after_close(self):
         read = example('dlisio/SKILL.md', 'Read scalar and array channels')['read_frame']

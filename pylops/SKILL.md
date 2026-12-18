@@ -1,15 +1,11 @@
 ---
 name: pylops
-description: |
-  Linear operators for large-scale inverse problems with matrix-free representations.
-  Use when the agent needs to: (1) Define linear operators for forward/adjoint operations,
-  (2) Solve inverse problems (deconvolution, imaging, tomography), (3) Apply signal
-  processing transforms (FFT, convolution, derivatives), (4) Compose operators for
-  complex workflows, (5) Perform regularized inversion with smoothness or sparsity
-  constraints, (6) Process seismic or image data at scale.
+description: >-
+  Build matrix-free linear operators, verify adjoints and solve inverse problems
+  with PyLops. Use for deconvolution, regularization and sparse recovery.
 license: MIT
 metadata:
-  version: 1.0.1
+  version: "1.0.2"
   author: Geoscience Skills
   tags: '["Linear Operators", "Inverse Problems", "Deconvolution", "Signal Processing"]'
   dependencies: '["pylops>=2.0.0", "numpy", "scipy"]'
@@ -91,8 +87,9 @@ x_est = pylops.optimization.leastsquares.RegularizedInversion(
 
 ### Iterative Solvers
 ```python
-x_lsqr = pylops.optimization.solver.lsqr(A, y, iter_lim=100)[0]
-x_cgls = pylops.optimization.solver.cgls(A, y, niter=100)[0]
+from scipy.sparse.linalg import lsqr
+x_lsqr = lsqr(A, y, iter_lim=100)[0]
+x_cgls = pylops.optimization.basic.cgls(A, y, niter=100)[0]
 ```
 
 ### Sparsity-Promoting Inversion

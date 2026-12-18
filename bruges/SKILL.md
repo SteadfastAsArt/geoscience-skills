@@ -1,14 +1,12 @@
 ---
 name: bruges
-description: |
-  Geophysical equations and rock physics calculations for seismic analysis.
-  Use when the agent needs to: (1) Calculate AVO responses (Zoeppritz, Shuey, Aki-Richards),
-  (2) Perform Gassmann fluid substitution, (3) Generate seismic wavelets (Ricker, Ormsby),
-  (4) Compute reflectivity and synthetic seismograms, (5) Calculate elastic moduli from
-  velocities, (6) Apply Gardner/Castagna empirical relations, (7) Model rock physics effects.
+description: >-
+  Compute elastic moduli, Gassmann fluid substitution, Zoeppritz reflectivity, AVO
+  approximations or seismic wavelets with Bruges. Use rock-physics-avo for a
+  complete log-to-synthetic analysis.
 license: MIT
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
   author: Geoscience Skills
   tags: '["Rock Physics", "AVO", "Gassmann", "Wavelets", "Seismic Modelling"]'
   dependencies: '["bruges>=0.5.4", "numpy", "scipy", "setuptools<81"]'

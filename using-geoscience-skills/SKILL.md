@@ -1,14 +1,13 @@
 ---
 name: using-geoscience-skills
-description: |
-  Discover and compose geoscience skills for Python coding tasks. Use when
-  choosing a geoscience library, finding a skill for a data format or method,
-  or planning work across seismic, well logs, geological modelling, inversion,
-  and other geoscience domains.
+description: >-
+  Choose geoscience libraries or combine skills when the tool or workflow is
+  unclear. For one known library or an established workflow, use its skill
+  directly.
 license: MIT
 metadata:
   skill_type: meta
-  version: 1.0.2
+  version: "1.0.3"
   author: Geoscience Skills
   tags: '["Geoscience", "Skills", "Routing", "Discovery", "Workflows", "Agents"]'
   dependencies: '[]'
@@ -43,17 +42,20 @@ task, use the matching workflow skill below.
 
 ## Domain Routing Table
 
-Match user intent keywords to the appropriate domain skill.
+Respect an explicitly requested library. Otherwise match the deliverable and
+the data format together. For example, a trace-preserving SEG-Y subset and a
+labelled seismic cube need different I/O paths. A quoted technical term in a
+translation or editing request alone does not require scientific processing.
 
 | Keywords / Triggers | Skill | Domain |
 |---------------------|-------|--------|
-| SEG-Y, seismic traces, trace headers, inline, crossline | `segyio` | Seismic I/O |
+| SEG-Y trace/header editing, exact subsets, sample order | `segyio` | Seismic I/O |
 | SEG-Y to xarray, labelled seismic cube, Dask seismic | `segysak` | Seismic I/O |
 | waveform, earthquake, FDSN, seismogram, miniSEED | `obspy` | Seismology |
 | surface wave, dispersion, Rayleigh, Love wave | `disba` | Seismology |
-| LAS, well logs, wireline, borehole curves | `lasio` | Well Logs |
+| LAS headers, curve units, null counts, file conversion | `lasio` | Well Logs |
 | DLIS, RP66, array logs, modern well data | `dlisio` | Well Logs |
-| well analysis, curve QC, multi-well, despike | `welly` | Well Logs |
+| multi-well QC, despiking, curve resampling | `welly` | Well Logs |
 | petrophysics, Sw, porosity, formation evaluation | `petropy` | Petrophysics |
 | lithology, stratigraphy, striplog, facies log | `striplog` | Stratigraphy |
 | 3D model, geology, implicit surface, faults | `gempy` | 3D Modelling |
@@ -69,8 +71,8 @@ Match user intent keywords to the appropriate domain skill.
 | reference ellipsoid, normal gravity, geocentric latitude | `boule` | Geodesy |
 | AVO, Zoeppritz, Gassmann, fluid substitution, wavelet | `bruges` | Rock Physics |
 | gridding, interpolation, spatial, Verde | `verde` | Spatial Analysis |
-| variogram, kriging, GSLIB, geostatistics | `geostatspy` | Geostatistics |
-| variogram fitting, scikit-learn style geostat | `scikit-gstat` | Geostatistics |
+| GSLIB-style kriging, declustering, normal scores, SGSIM | `geostatspy` | Geostatistics |
+| variogram comparison, ordinary kriging with prediction variance or spatial holdouts | `scikit-gstat` | Geostatistics |
 | spatial regression, GWR, GNNWR, non-stationarity, coefficient mapping | `gnnwr` | Spatial Regression |
 | groundwater, time series, pumping test | `pastas` | Hydrology |
 | MODFLOW, aquifer flow, head, recharge, water budget | `flopy` | Hydrology |
@@ -101,7 +103,7 @@ available workflow instructions. Natural-language requests can match these tasks
 | `rock-physics-avo` | Compute elastic properties, fluid substitution, AVO, or synthetics | lasio, welly, bruges, segyio |
 | `hydrogeological-analysis` | Combine well logs, groundwater head time series and aquifer hypotheses | lasio, welly, pastas, optionally flopy |
 | `near-surface-geophysics` | Compare GPR, ERT and MT evidence with matched coordinates and resolution | gprpy, pygimli or simpeg, mtpy |
-| `climate-analysis` | Analyse climate time series and grid spatial observations without leakage | xarray, verde, optionally pyleoclim |
+| `climate-analysis` | Analyse climate time series and grid spatial observations without leakage | xarray, verde, optionally pooch for downloads |
 
 ## Composition and Data Handoffs
 

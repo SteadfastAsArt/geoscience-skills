@@ -92,7 +92,7 @@ def compute_project_summary(well_stats: list, curves: list = None) -> dict:
 
     summary = {
         "n_wells": len(df),
-        "n_wells_valid": len(df[~df.get("error", pd.Series()).notna()]),
+        "n_wells_valid": int(df["error"].isna().sum()) if "error" in df else len(df),
     }
 
     # Aggregate depth info

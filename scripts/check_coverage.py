@@ -7,15 +7,16 @@ upgrades a declared test mapping into a successful runtime verification claim.
 
 import argparse
 import ast
-import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import re
 import sys
 
 if __package__:
+    from .skill_bundle import bundle_hash, skill_files
     from .validate_skills import find_skill_dirs, parse_frontmatter
 else:
+    from skill_bundle import bundle_hash, skill_files
     from validate_skills import find_skill_dirs, parse_frontmatter
 
 
@@ -33,21 +34,6 @@ def project_file(root, relative):
     if not result.resolve().is_relative_to(root.resolve()) or not result.is_file():
         raise ValueError(f"Missing or external project file: {relative}")
     return result
-
-
-def skill_files(directory):
-    """Match the public-file filter used when staging native evaluations."""
-    return [p for p in sorted(directory.rglob("*")) if p.is_file() and not p.is_symlink()
-            and not any(part.startswith(".") or part == "__pycache__"
-                        for part in p.relative_to(directory).parts)]
-
-
-def bundle_hash(directory):
-    checksum = hashlib.sha256()
-    for path in skill_files(directory):
-        checksum.update(path.relative_to(directory).as_posix().encode() + b"\0")
-        checksum.update(hashlib.sha256(path.read_bytes()).digest())
-    return checksum.hexdigest()
 
 
 def check_ids(value, suites, label):
@@ -80,7 +66,7 @@ def validate(root, registry):
         path = project_file(root, suite.get("path"))
         if path.suffix != ".py" or not path.name.startswith("test_"):
             raise ValueError(f"{name}: expected a Python test suite")
-        tree = ast.parse(path.read_text())
+        tree = ast.parse(path.read_text(encoding="utf-8"))
         if not any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_")
                    for node in ast.walk(tree)):
             raise ValueError(f"{name}: suite has no test functions")
@@ -90,7 +76,7 @@ def validate(root, registry):
     discovered_suites = {p.relative_to(root).as_posix() for p in (root / "tests/science").glob("test_*.py")}
     if discovered_suites - set(paths):
         raise ValueError(f"Scientific suites missing from coverage: {sorted(discovered_suites - set(paths))}")
-    inventory = {parse_frontmatter((p / "SKILL.md").read_text())["name"]: p for p in find_skill_dirs(root)}
+    inventory = {parse_frontmatter((p / "SKILL.md").read_text(encoding="utf-8"))["name"]: p for p in find_skill_dirs(root)}
     if set(entries) != set(inventory):
         raise ValueError(f"Skill coverage mismatch; missing={sorted(set(inventory) - set(entries))}; "
                          f"unknown={sorted(set(entries) - set(inventory))}")
@@ -123,7 +109,7 @@ def native_evidence(root, inventory):
     evidence = {name: [] for name in inventory}
     hashes = {name: bundle_hash(directory) for name, directory in inventory.items()}
     for path in sorted((root / "evals/results").glob("*.json")):
-        report = json.loads(path.read_text())
+        report = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(report, dict) or report.get("evaluation_mode") != "native":
             continue
         for result in report.get("results", []):
@@ -143,6 +129,7 @@ def native_evidence(root, inventory):
 
 
 def markdown(root, registry, inventory):
+    root = root.resolve()
     evidence = native_evidence(root, inventory)
     mapped = sum("checks" in record for entry in registry["skills"].values() for record in entry["scripts"].values())
     total = sum(len(entry["scripts"]) for entry in registry["skills"].values())
@@ -171,9 +158,9 @@ def markdown(root, registry, inventory):
                            for item in evidence[name]) or "Not recorded"
         link = directory.relative_to(root).as_posix() + "/SKILL.md"
         lines.append(f"| [{name}](../{link}) | {checks} | {script_status} | {native} | {clean(entry['scope'])} |")
-    lines += ["", "## Script coverage gaps", "", "These explicit gaps keep untested helpers visible. Adding a script without a test mapping",
-              "or a specific gap fails the inventory check. Recording a gap does not validate the script.", "",
-              "| Script | Missing execution evidence |", "| --- | --- |"]
+    if total > mapped:
+        lines += ["", "## Script coverage gaps", "", "Each script requires a test mapping or an explicit gap.",
+                  "", "| Script | Missing execution evidence |", "| --- | --- |"]
     for name, directory in sorted(inventory.items()):
         for relative, record in sorted(registry["skills"][name]["scripts"].items()):
             if "gap" in record:
@@ -189,7 +176,7 @@ def markdown(root, registry, inventory):
 
 
 def load_registry(root):
-    registry = json.loads((root / REGISTRY).read_text())
+    registry = json.loads((root / REGISTRY).read_text(encoding="utf-8"))
     return registry, validate(root, registry)
 
 
@@ -207,8 +194,8 @@ def main(argv=None):
         target = root / MATRIX
         if args.write:
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(expected)
-        elif not target.is_file() or target.read_text() != expected:
+            target.write_text(expected, encoding="utf-8", newline="\n")
+        elif not target.is_file() or target.read_text(encoding="utf-8") != expected:
             raise ValueError("Validation matrix is stale; run scripts/check_coverage.py --write")
         scripts = [r for entry in registry["skills"].values() for r in entry["scripts"].values()]
         print(f"Coverage inventory: {len(inventory)} skills; {sum('checks' in r for r in scripts)}/{len(scripts)} "

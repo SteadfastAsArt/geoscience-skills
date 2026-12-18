@@ -13,7 +13,7 @@ scientific correctness or performance on field data.
 
 ## Evaluation mode and evidence
 
-Two modes are available. **Explicit-file evaluation** provides the checkout's
+Four modes are available. **Explicit-file evaluation** provides the checkout's
 skill catalog and asks the agent to select and read relevant documents. Its
 historical runs used 36 skills. This mode does not establish native discovery.
 
@@ -24,6 +24,12 @@ installed Codex CLI first answers `skills/list` through its local app-server
 protocol, without starting a model turn. The evaluator requires every staged
 skill to appear enabled at its exact repository path. A separate `codex exec`
 then receives only the scientific task and environment constraints.
+
+**Routing** checks native reads on Chinese and English prompts, including
+requests that should use no geoscience skill. **Paired evaluation** compares
+numerical acceptance on identical inputs with and without the repository
+collection. Both use the Codex adapter. The [recorded local run](#recorded-local-run)
+predates these modes. No model scores for them have been recorded here.
 
 Native activation evidence means that the CLI scanner found the skill and the
 task-running model subsequently read its content from the native directory.
@@ -44,8 +50,9 @@ The report keeps the following evidence separate:
   claimed and observed; native mode instead requires verified native discovery
   and a successful content read, without asking for self-reported skills.
   `native_discovery` and `native_activation_verified` retain those separate
-  checks. A `passed` task also requires successful CLI completion and numerical
-  acceptance; CLI exit status alone is insufficient.
+  checks. A scientific task with skills also requires successful CLI completion
+  and numerical acceptance. Routing and the paired control use their own
+  criteria below.
 - CLI version, configured/observed model identifiers, Python/library versions,
   exact normalized CLI invocation, task/skill/output hashes, and successful
   tool-command hashes. Short task-scoped commands are also retained as text;
@@ -119,6 +126,69 @@ task prevents repeated attempts for the same agent in that invocation. The
 runner exits nonzero when any requested task is not passed. Gemini and GitHub
 Copilot currently have no execution adapters, so their absence or unsupported
 adapter status is recorded honestly rather than inferred from installation.
+
+## Bilingual routing and numerical controls
+
+These optional Linux commands can use paid Codex turns. Both use the same
+isolation and time limits as native mode. Run the free tests above to check
+fixtures and scoring without starting any agent.
+
+### Routing
+
+The [case table](../evals/routing.py) defines 11 requests in English and
+Chinese. Each language has eight positives and three negatives. The paired
+topics distinguish single-file LAS inspection, cross-well curve processing
+and formation evaluation, trace subsetting and labelled cubes, and simulation
+and kriging variance. Another case asks for tool selection across disciplines.
+The negatives cover LiDAR LAS headers, HTTP logs and grammar editing.
+
+```bash
+python3 scripts/evaluate_agents.py --mode routing --agents codex \
+  --tasks trace-subset-en labelled-cube-zh lidar-las-en wording-only-zh \
+  --python /path/to/venv/bin/python --output /tmp/geoscience-routing.json
+```
+
+Omit `--tasks` for all 22 prompts. Routing needs an isolated Python interpreter
+but no scientific packages. Each turn gets the natural-language request and
+instructions to reply briefly. Expected names and case labels stay outside
+the workspace. A positive requires an observed read of the primary skill.
+Only companions listed for that prompt are allowed alongside it. A negative
+requires zero observed project skill reads. A valid response needs a nonempty
+agent message, a subsequent completed turn and normal CLI completion.
+
+Read `routing_summary` by language. It reports counts of scored positives,
+scored negatives, missing primary skills, positives with unexpected reads,
+false activations on negatives, passes and unscored attempts. Missing and
+unexpected reads can occur together. Blocked or incomplete turns and
+ambiguous successful commands mentioning `SKILL.md` count as unscored.
+Reports measure observable tool reads only. Undetected reads can affect
+the results and the scientific quality of prose is outside this score.
+
+### Paired numerical comparison
+
+```bash
+python3 scripts/evaluate_agents.py --mode paired --agents codex \
+  --tasks las-qc --seed 20260914 --timeout 300 \
+  --python /path/to/core-venv/bin/python --output /tmp/geoscience-pair.json
+```
+
+Omit `--tasks` to run all three numerical tasks with two turns each.
+For each task, a fresh native run is followed by a fresh control using the
+same Python runtime, prompt, fixture seed, input bytes and private oracle.
+The control has an empty, read-only project skill directory. Discovery must
+confirm no enabled repository skills and the transcript must have no detected
+skill reads. The CLI can still provide its own built-in capabilities.
+
+The `comparisons` array lists each arm's numerical acceptance independently of
+whether native selection passed. `native_minus_baseline` is +1 when only the
+native arm passed those checks, −1 when only the control did, and 0 for a tie.
+An incomplete, contaminated or mismatched comparison yields null. Review
+`mismatches` for differences in task, agent, seed, protocol, prompt or input
+hashes, model identifiers, CLI version or limits. At least one model identifier
+must be available from configuration or transcript. Both arms must have a
+completed response and matching identifiers. One pair cannot establish a
+causal effect or stable improvement. The runner preserves the results and
+exits nonzero if either arm fails or a comparison is invalid.
 
 ## Recorded local run
 

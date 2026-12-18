@@ -50,28 +50,18 @@ def calculate_statistics(strikes: np.ndarray, dips: np.ndarray) -> dict:
     """
     stats = {}
 
-    # Convert to poles
-    lon, lat = mplstereonet.pole(strikes, dips)
-
-    # Mean vector
-    mean_lon, mean_lat = mplstereonet.find_mean_vector(lon, lat)
-    mean_strike, mean_dip = mplstereonet.pole2strike(mean_lon, mean_lat)
-    stats["mean_strike"] = float(mean_strike)
-    stats["mean_dip"] = float(mean_dip)
-
-    # Eigenvectors and eigenvalues
-    eigenvecs, eigenvals = mplstereonet.eigenvectors(lon, lat)
+    # Use plane measurements throughout. The mean pole and its bearing are in degrees.
+    (plunge, bearing), _ = mplstereonet.find_mean_vector(strikes, dips, measurement="poles")
+    strike, dip = mplstereonet.plunge_bearing2pole(plunge, bearing)
+    stats["mean_strike"] = np.asarray(strike).item()
+    stats["mean_dip"] = np.asarray(dip).item()
+    _, _, eigenvals = mplstereonet.eigenvectors(strikes, dips)
     stats["eigenvalues"] = eigenvals.tolist()
 
-    # K value (clustering measure)
-    # K > 1: clustered, K < 1: girdle distribution
-    if eigenvals[1] > 0:
-        stats["K"] = float(np.log(eigenvals[0] / eigenvals[1]))
-    else:
-        stats["K"] = float("inf")
-
-    # C value (strength of preferred orientation)
-    stats["C"] = float(np.log(eigenvals[0] / eigenvals[2]))
+    # Woodcock shape and strength are undefined for rank-deficient samples.
+    a, b, c = eigenvals
+    stats["K"] = float(np.log(a / b) / np.log(b / c)) if b > c > 0 else np.nan
+    stats["C"] = float(np.log(a / c)) if c > 0 else np.nan
 
     # Fit girdle (for folded data)
     girdle_strike, girdle_dip = mplstereonet.fit_girdle(strikes, dips)
@@ -79,9 +69,9 @@ def calculate_statistics(strikes: np.ndarray, dips: np.ndarray) -> dict:
     stats["girdle_dip"] = float(girdle_dip)
 
     # Fold axis (pole to girdle)
-    fold_trend, fold_plunge = mplstereonet.pole(girdle_strike, girdle_dip)
-    stats["fold_axis_trend"] = float(fold_trend)
-    stats["fold_axis_plunge"] = float(fold_plunge)
+    fold_plunge, fold_trend = mplstereonet.pole2plunge_bearing(girdle_strike, girdle_dip)
+    stats["fold_axis_trend"] = np.asarray(fold_trend).item()
+    stats["fold_axis_plunge"] = np.asarray(fold_plunge).item()
 
     # Sample size
     stats["n"] = len(strikes)

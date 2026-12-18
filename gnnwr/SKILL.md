@@ -1,16 +1,12 @@
 ---
 name: gnnwr
-description: |
-  Spatial and spatiotemporal regression with GNNWR (Geographically Neural Network
-  Weighted Regression). Use when the agent needs to: (1) Build spatially varying coefficient
-  regression models, (2) Analyze geographic non-stationarity in spatial data,
-  (3) Generate spatial coefficient maps for publication, (4) Run spatiotemporal
-  regression with GTNNWR, (5) Scale geographically weighted regression to large
-  datasets (N > 10k) with KNN mode, (6) Diagnose spatial model performance with
-  F-tests, AIC, and residual maps.
+description: >-
+  Fit geographically weighted neural regression with GNNWR or GTNNWR to model
+  spatial or spatiotemporal non-stationarity. Use for local coefficient maps,
+  neighbourhood selection and residual diagnostics.
 license: MIT
 metadata:
-  version: 1.0.1
+  version: "1.0.2"
   author: Geoscience Skills
   tags: '["Spatial Regression", "GNNWR", "GTNNWR", "GWR", "Non-Stationarity", "Coefficient Mapping", "Spatial Analysis", "Geographic Weighting"]'
   dependencies: '["gnnwr>=0.1.0", "pandas", "torch"]'

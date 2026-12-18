@@ -27,6 +27,8 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from evals.cases import TASKS, digest, grade, make_fixture  # noqa: E402
+from evals.routing import CASES as ROUTING_CASES, ROUTING_TASKS, grade_routing, routing_prompt, routing_summary  # noqa: E402
+from scripts.skill_bundle import bundle_hash as bundle_digest, skill_files  # noqa: E402
 from scripts.validate_skills import find_skill_dirs, parse_frontmatter  # noqa: E402
 
 AGENTS = ("codex", "claude", "gemini", "github-copilot")
@@ -35,11 +37,13 @@ CLI_NAMES = {"codex": "codex", "claude": "claude",
 SUPPORTED = {"codex", "claude"}
 PROTOCOL_VERSION = "2"
 NATIVE_PROTOCOL_VERSION = "native-1"
+PROTOCOLS = {"explicit-file": PROTOCOL_VERSION, "native": NATIVE_PROTOCOL_VERSION,
+             "baseline": NATIVE_PROTOCOL_VERSION, "paired": NATIVE_PROTOCOL_VERSION, "routing": "routing-1"}
 
 
 def read_json(path: Path) -> dict:
     try:
-        value = json.loads(path.read_text())
+        value = json.loads(path.read_text(encoding="utf-8"))
         return value if isinstance(value, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -47,16 +51,7 @@ def read_json(path: Path) -> dict:
 
 def write_json(path: Path, value) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n")
-
-
-def bundle_digest(directory: Path) -> str:
-    checksum = hashlib.sha256()
-    for path in sorted(directory.rglob("*")):
-        if path.is_file() and not path.is_symlink():
-            checksum.update(path.relative_to(directory).as_posix().encode() + b"\0")
-            checksum.update(bytes.fromhex(digest(path)))
-    return checksum.hexdigest()
+    path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def toml_value(value) -> str:
@@ -117,21 +112,23 @@ def stage_credentials(agent: str, home: Path, state: Path) -> tuple[str | None, 
 def stage_workspace(task: str, destination: Path, seed: int, root: Path = ROOT,
                     mode: str = "explicit-file", skill_root: Path | None = None) -> dict:
     destination.mkdir(parents=True)
-    oracle = make_fixture(task, destination / "inputs", seed)
+    if mode == "routing":
+        (destination / "inputs").mkdir()
+        oracle = {"input_sha256": None, "input_files_sha256": {}}
+    else:
+        oracle = make_fixture(task, destination / "inputs", seed)
     catalog = []
-    for directory in find_skill_dirs(skill_root or root):
-        frontmatter = parse_frontmatter((directory / "SKILL.md").read_text())
-        skill_base = Path(".agents/skills") if mode == "native" else Path("skills")
+    skill_base = Path("skills") if mode == "explicit-file" else Path(".agents/skills")
+    (destination / skill_base).mkdir(parents=True)
+    directories = [] if mode == "baseline" else find_skill_dirs(skill_root or root)
+    for directory in directories:
+        frontmatter = parse_frontmatter((directory / "SKILL.md").read_text(encoding="utf-8"))
         target = destination / skill_base / frontmatter["name"]
         # No symlinks: a repository link must never expose external host paths.
-        for path in directory.rglob("*"):
-            if path.is_file() and not path.is_symlink() and not any(
-                part.startswith(".") or part == "__pycache__"
-                for part in path.relative_to(directory).parts
-            ):
-                output = target / path.relative_to(directory)
-                output.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(path, output)
+        for path in skill_files(directory):
+            output = target / path.relative_to(directory)
+            output.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, output)
         catalog.append({"name": frontmatter["name"], "description": frontmatter["description"],
                         "path": (skill_base / frontmatter["name"] / "SKILL.md").as_posix(),
                         "sha256": digest(target / "SKILL.md"), "bundle_sha256": bundle_digest(target)})
@@ -140,31 +137,36 @@ def stage_workspace(task: str, destination: Path, seed: int, root: Path = ROOT,
     else:
         # Git marks the discovery root; it does not expose the main checkout.
         subprocess.run(["git", "init", "--quiet", str(destination)], check=True, capture_output=True)
-    task_text = (root / "evals" / "tasks" / f"{task}.md").read_text()
-    protocol_file = "native-v1.md" if mode == "native" else f"v{PROTOCOL_VERSION}.md"
-    protocol = (root / "evals" / "protocols" / protocol_file).read_text().rstrip()
-    prompt = protocol + "\n\n" + task_text
-    (destination / "TASK.md").write_text(prompt)
-    oracle["prompt_sha256"] = hashlib.sha256(prompt.encode()).hexdigest()
+    if mode == "routing":
+        prompt = routing_prompt(task)
+    else:
+        task_text = (root / "evals" / "tasks" / f"{task}.md").read_text(encoding="utf-8")
+        protocol_file = f"v{PROTOCOL_VERSION}.md" if mode == "explicit-file" else "native-v1.md"
+        protocol = (root / "evals" / "protocols" / protocol_file).read_text(encoding="utf-8").rstrip()
+        prompt = protocol + "\n\n" + task_text
+    (destination / "TASK.md").write_bytes(prompt.encode())
+    oracle["prompt_sha256"] = digest(destination / "TASK.md")
     oracle["catalog"] = catalog
     oracle["catalog_sha256"] = (digest(destination / "skill-catalog.json") if mode == "explicit-file"
                                 else hashlib.sha256(json.dumps(catalog, sort_keys=True).encode()).hexdigest())
-    oracle["protocol_version"] = NATIVE_PROTOCOL_VERSION if mode == "native" else PROTOCOL_VERSION
+    oracle["protocol_version"] = PROTOCOLS[mode]
     return oracle
 
 
-def python_runtime(python: Path) -> dict:
+def python_runtime(python: Path, scientific: bool = True) -> dict:
     code = """import sys,json,importlib.metadata as m
-versions={p:m.version(p) for p in ('lasio','segyio','numpy')}
+versions={p:m.version(p) for p in sys.argv[1:]}
 for package in ('pandas','welly','striplog'):
     try: versions[package]=m.version(package)
     except m.PackageNotFoundError: pass
 print(json.dumps({'prefix':sys.prefix,'base_prefix':sys.base_prefix,
                   'python':sys.version.split()[0],'libraries':versions}))
 """
-    result = subprocess.run([str(python), "-c", code], capture_output=True, text=True, timeout=20)
+    required = ["lasio", "segyio", "numpy"] if scientific else []
+    result = subprocess.run([str(python), "-c", code, *required], capture_output=True, text=True, timeout=20)
     if result.returncode:
-        raise ValueError("evaluation Python must provide lasio, segyio and numpy")
+        raise ValueError("evaluation Python must provide lasio, segyio and numpy" if scientific
+                         else "cannot inspect the requested Python environment")
     return json.loads(result.stdout)
 
 
@@ -211,7 +213,7 @@ def sandbox_command(agent: str, cli: Path, python: Path, runtime: dict,
             raise ValueError("refusing a runtime mount that exposes unrelated host files")
         command += ["--ro-bind", mount, mount]
     command += ["--bind", str(workspace), "/workspace"]
-    protected = ("inputs", ".agents/skills", "TASK.md") if mode == "native" else (
+    protected = ("inputs", ".agents/skills", "TASK.md") if mode != "explicit-file" else (
         "inputs", "skills", "skill-catalog.json", "TASK.md")
     for name in protected:
         command += ["--ro-bind", str(workspace / name), f"/workspace/{name}"]
@@ -229,7 +231,8 @@ def sandbox_command(agent: str, cli: Path, python: Path, runtime: dict,
     return command, env, invocation
 
 
-def native_discovery(command: list[str], env: dict, run_dir: Path, catalog: list[dict]) -> dict:
+def native_discovery(command: list[str], env: dict, run_dir: Path, catalog: list[dict],
+                     baseline: bool = False) -> dict:
     """Ask the installed Codex scanner for skills, without starting a model turn."""
     separator = command.index("--")
     discovery_command = command[:separator + 2] + ["app-server", "--stdio"]
@@ -284,25 +287,31 @@ def native_discovery(command: list[str], env: dict, run_dir: Path, catalog: list
                 os.killpg(process.pid, signal.SIGKILL)
                 process.communicate()
             (run_dir / "discovery.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
-    return summarize_discovery(response, catalog)
+    return summarize_discovery(response, catalog, baseline=baseline)
 
 
-def summarize_discovery(response: dict, catalog: list[dict]) -> dict:
+def summarize_discovery(response: dict, catalog: list[dict], baseline: bool = False) -> dict:
     expected = {entry["name"]: "/workspace/" + entry["path"] for entry in catalog}
-    discovered, errors = {}, 0
+    discovered, errors, enabled_repo = {}, 0, set()
+    workspace_seen = False
     data = response.get("result", {})
     data = data.get("data", []) if isinstance(data, dict) else []
     for entry in data:
         if entry.get("cwd") != "/workspace":
             continue
+        workspace_seen = isinstance(entry.get("skills"), list)
         errors += len(entry.get("errors", []))
         for skill in entry.get("skills", []):
             name = skill.get("name")
+            if skill.get("scope") == "repo" and skill.get("enabled") is True:
+                enabled_repo.add(name)
             if (name in expected and skill.get("path") == expected[name]
                     and skill.get("scope") == "repo" and skill.get("enabled") is True):
                 discovered[name] = {"name": name, "path": expected[name], "scope": "repo", "enabled": True}
     missing = sorted(set(expected) - set(discovered))
-    return {"method": "codex app-server skills/list", "passed": bool(expected) and not missing and errors == 0 and "error" not in response,
+    inventory_ok = (not expected and not enabled_repo) if baseline else (bool(expected) and not missing)
+    return {"method": "codex app-server skills/list", "enabled_repo_count": len(enabled_repo),
+            "passed": workspace_seen and inventory_ok and errors == 0 and "error" not in response,
             "expected_count": len(expected), "discovered_count": len(discovered),
             "missing": missing, "parse_error_count": errors,
             "skills": [discovered[name] for name in sorted(discovered)]}
@@ -336,8 +345,11 @@ def shell_read_paths(command: str) -> list[tuple[str, str]]:
 def extract_evidence(agent: str, transcript: str) -> dict:
     """Require successful observed tool reads, not the agent's self-report alone."""
     commands, reads, models, pending, read_evidence = [], set(), set(), {}, []
+    answered = completed = False
+    unresolved = 0
 
     def observe(tool: str, arguments: dict, output):
+        nonlocal unresolved
         value = arguments.get("command", "") if tool in ("Bash", "command_execution") else arguments.get("file_path", "")
         if not isinstance(value, str):
             return
@@ -359,13 +371,18 @@ def extract_evidence(agent: str, transcript: str) -> dict:
         paths = (re.findall(r"(?<![\w.-])((?:/workspace/)?(?:\.agents/)?skills/([a-z0-9-]+)/SKILL\.md)\b", value)
                  if tool == "Read" else shell_read_paths(value))
         rendered = output if isinstance(output, str) else json.dumps(output)
+        recognized = set()
         for skill_path, skill in paths:
             # A successful command merely mentioning the path is not a file read.
             if re.search(r"\bname:\s*[\"']?" + re.escape(skill) + r"\b", rendered):
                 reads.add(skill)
+                recognized.add(skill)
                 read_evidence.append({"skill": skill, "tool": tool,
                                       "path": skill_path,
                                       "output_sha256": hashlib.sha256(rendered.encode()).hexdigest()})
+        mentioned = set(re.findall(r"skills/([a-z0-9-]+)/SKILL\.md\b", value))
+        if "SKILL.md" in value and (not recognized or mentioned - recognized):
+            unresolved += 1
 
     for line in transcript.splitlines():
         try:
@@ -387,6 +404,12 @@ def extract_evidence(agent: str, transcript: str) -> dict:
         if agent == "codex":
             item = event.get("item", {})
             if (event.get("type") == "item.completed" and isinstance(item, dict)
+                    and item.get("type") == "agent_message" and isinstance(item.get("text"), str)
+                    and item["text"].strip()):
+                answered = True
+            if event.get("type") == "turn.completed" and answered:
+                completed = True
+            if (event.get("type") == "item.completed" and isinstance(item, dict)
                     and item.get("type") == "command_execution" and item.get("exit_code") == 0):
                 observe("command_execution", item, item.get("aggregated_output", ""))
         else:
@@ -400,6 +423,7 @@ def extract_evidence(agent: str, transcript: str) -> dict:
                     if tool in ("Read", "Bash"):
                         observe(tool, arguments, content.get("content", ""))
     return {"observed_skill_reads": sorted(reads), "tool_commands": commands,
+            "completed_response": completed, "unresolved_skill_commands": unresolved,
             "skill_read_evidence": read_evidence,
             "observed_models": sorted(model for model in models if
                                       re.fullmatch(r"[a-zA-Z0-9._:/-]{1,100}", model))}
@@ -417,6 +441,54 @@ def classify_failure(text: str, timed_out: bool, returncode: int) -> str:
     if "bwrap:" in lowered or "sandbox setup failed" in lowered:
         return "isolation_unavailable"
     return "cli_error" if returncode else "task_incomplete"
+
+
+def assess_task(task: str, workspace: Path, oracle: dict, result: dict) -> bool:
+    """Keep numerical acceptance, recorded skill reads and routing decisions distinct."""
+    mode = result["evaluation_mode"]
+    native_reads = {entry["skill"] for entry in result["skill_read_evidence"]
+                    if entry["path"].startswith((".agents/skills/", "/workspace/.agents/skills/"))}
+    expected = result["expected_skill"]
+    result["native_activation_verified"] = (
+        mode in ("native", "routing") and result["native_discovery"]["passed"] and expected in native_reads)
+    result["skill_content_sha256"] = {entry["name"]: entry["sha256"] for entry in oracle["catalog"]
+                                      if entry["name"] in result["observed_skill_reads"]}
+    if mode == "routing":
+        result["routing_checks"] = grade_routing(task, result)
+        result["skill_selection_verified"] = result["routing_checks"]["passed"]
+        return result["skill_selection_verified"]
+    result["numerical_checks"] = grade(task, workspace, oracle)
+    if mode == "baseline":
+        result["skill_selection_verified"] = None
+        result["baseline_clean"] = (result["native_discovery"]["passed"] and not oracle["catalog"]
+                                    and not result["observed_skill_reads"])
+        return result["baseline_clean"] and result["numerical_checks"]["passed"]
+    evidence_path = workspace / "evidence.json"
+    claimed = [] if evidence_path.is_symlink() else read_json(evidence_path).get("selected_skills", [])
+    known_skills = {item["name"] for item in oracle["catalog"]}
+    result["claimed_skills"] = ([s for s in claimed if isinstance(s, str) and s in known_skills]
+                                if isinstance(claimed, list) else [])
+    result["skill_selection_verified"] = (
+        result["native_activation_verified"] if mode == "native"
+        else expected in result["claimed_skills"] and expected in result["observed_skill_reads"])
+    return result["numerical_checks"]["passed"] and result["skill_selection_verified"]
+
+
+def compare_pair(native: dict, baseline: dict) -> dict:
+    """Compare two independent oracle results only for matched, completed runs."""
+    keys = ("task", "agent", "seed", "protocol_version", "prompt_sha256", "input_files_sha256",
+            "configured_model", "observed_models", "cli_version", "limits")
+    mismatches = [key for key in keys if key not in native or key not in baseline or native[key] != baseline[key]]
+    model_recorded = bool(native.get("configured_model") or native.get("observed_models"))
+    complete = all(r.get("exit_code") == 0 and r.get("status") in {"passed", "failed"}
+                   and r.get("reason") != "timeout" and r.get("completed_response") is True
+                   and isinstance(r.get("numerical_checks", {}).get("passed"), bool) for r in (native, baseline))
+    matched = (complete and model_recorded and not mismatches and baseline.get("baseline_clean") is True
+               and native.get("native_discovery", {}).get("passed") is True)
+    outputs = {r["evaluation_mode"]: r.get("numerical_checks", {}).get("passed") for r in (native, baseline)}
+    return {"task": native["task"], "agent": native["agent"], "comparable": matched,
+            "mismatches": mismatches, "model_recorded": model_recorded, "numeric_pass": outputs,
+            "native_minus_baseline": int(outputs["native"]) - int(outputs["baseline"]) if matched else None}
 
 
 def run_one(agent: str, task: str, cli: Path, args, runtime: dict) -> dict:
@@ -444,14 +516,17 @@ def run_one(agent: str, task: str, cli: Path, args, runtime: dict) -> dict:
                   command=[agent, *invocation[1:]], isolation="bubblewrap-allowlist",
                   limits={"timeout_seconds": args.timeout,
                           "budget_usd": args.max_budget_usd if agent == "claude" else None},
-                  expected_skill=TASKS[task], status="blocked", reason=None)
+                  expected_skill=(ROUTING_TASKS[task][0].primary if args.mode == "routing"
+                                  else None if args.mode == "baseline" else TASKS[task]),
+                  status="blocked", reason=None)
     start = time.monotonic()
     timed_out = False
     stdout_path, stderr_path = run_dir / "stdout.jsonl", run_dir / "stderr.log"
     try:
-        if args.mode == "native":
+        if args.mode != "explicit-file":
             try:
-                result["native_discovery"] = native_discovery(command, env, run_dir, oracle["catalog"])
+                result["native_discovery"] = native_discovery(command, env, run_dir, oracle["catalog"],
+                                                               baseline=args.mode == "baseline")
             except (OSError, ValueError, TimeoutError) as exc:
                 result["native_discovery"] = {"passed": False, "error_type": type(exc).__name__}
             if not result["native_discovery"]["passed"]:
@@ -460,33 +535,19 @@ def run_one(agent: str, task: str, cli: Path, args, runtime: dict) -> dict:
                 return result
         with stdout_path.open("w") as stdout, stderr_path.open("w") as stderr:
             process = subprocess.Popen(command, env=env, stdin=subprocess.PIPE,
-                                       stdout=stdout, stderr=stderr, text=True, start_new_session=True)
+                                       stdout=stdout, stderr=stderr, encoding="utf-8", start_new_session=True)
             try:
-                process.communicate((run_dir / "workspace" / "TASK.md").read_text(), timeout=args.timeout)
+                process.communicate((run_dir / "workspace" / "TASK.md").read_text(encoding="utf-8"), timeout=args.timeout)
             except subprocess.TimeoutExpired:
                 timed_out = True
                 os.killpg(process.pid, signal.SIGKILL)
                 process.communicate()
-        text = stdout_path.read_text(errors="replace")
-        errors = stderr_path.read_text(errors="replace")
+        text = stdout_path.read_text(encoding="utf-8", errors="replace")
+        errors = stderr_path.read_text(encoding="utf-8", errors="replace")
         result.update(extract_evidence(agent, text))
         result["exit_code"] = process.returncode
-        result["numerical_checks"] = grade(task, run_dir / "workspace", oracle)
-        evidence_path = run_dir / "workspace" / "evidence.json"
-        claimed = [] if evidence_path.is_symlink() else read_json(evidence_path).get("selected_skills", [])
-        known_skills = {item["name"] for item in oracle["catalog"]}
-        claimed = [s for s in claimed if isinstance(s, str) and s in known_skills] if isinstance(claimed, list) else []
-        result["claimed_skills"] = claimed
-        observed = TASKS[task] in result["observed_skill_reads"]
-        native_reads = [entry["skill"] for entry in result["skill_read_evidence"]
-                        if entry["path"].startswith((".agents/skills/", "/workspace/.agents/skills/"))]
-        result["native_activation_verified"] = (args.mode == "native" and
-                                                  result["native_discovery"]["passed"] and TASKS[task] in native_reads)
-        result["skill_selection_verified"] = (result["native_activation_verified"] if args.mode == "native"
-                                               else TASKS[task] in claimed and observed)
-        result["skill_content_sha256"] = {entry["name"]: entry["sha256"] for entry in oracle["catalog"]
-                                           if entry["name"] in result["observed_skill_reads"]}
-        if not timed_out and process.returncode == 0 and result["numerical_checks"]["passed"] and result["skill_selection_verified"]:
+        accepted = assess_task(task, run_dir / "workspace", oracle, result)
+        if not timed_out and process.returncode == 0 and accepted:
             result.update(status="passed", reason=None)
         else:
             reason = classify_failure(text + "\n" + errors, timed_out, process.returncode)
@@ -503,46 +564,57 @@ def run_one(agent: str, task: str, cli: Path, args, runtime: dict) -> dict:
         # CLI refreshes can rewrite copied credentials; remove entire private state.
         shutil.rmtree(state)
     result["duration_seconds"] = round(time.monotonic() - start, 3)
-    print(f"{agent}/{task}: {result['status']} ({result['reason'] or 'accepted'}); private artifacts: {run_dir}", file=sys.stderr)
+    print(f"{agent}/{args.mode}/{task}: {result['status']} ({result['reason'] or 'accepted'}); private artifacts: {run_dir}", file=sys.stderr)
     return result
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--agents", nargs="+", choices=AGENTS, default=["codex"])
-    parser.add_argument("--mode", choices=("explicit-file", "native"), default="explicit-file")
+    parser.add_argument("--mode", choices=("explicit-file", "native", "routing", "paired"), default="explicit-file",
+                        help="routing checks observed reads, paired runs each numerical task with and without project skills")
     parser.add_argument("--skill-source", type=Path, default=ROOT,
                         help="Public skill checkout/snapshot; task protocols still come from this evaluator")
-    parser.add_argument("--tasks", nargs="+", choices=TASKS, default=list(TASKS))
-    parser.add_argument("--python", type=Path, required=True, help="Existing isolated scientific Python")
+    parser.add_argument("--tasks", nargs="+", metavar="CASE",
+                        help="Defaults to all cases in the selected mode. Numerical cases include "
+                        + ", ".join(TASKS) + ". Routing accepts -en or -zh after "
+                        + ", ".join(ROUTING_CASES))
+    parser.add_argument("--python", type=Path, required=True, help="Isolated Python, scientific packages for numeric tasks")
     parser.add_argument("--cli", action="append", default=[], metavar="AGENT=PATH")
     parser.add_argument("--timeout", type=float, default=180)
     parser.add_argument("--max-budget-usd", type=float, default=1.5, help="Per Claude task; Codex uses timeout only")
     parser.add_argument("--seed", type=int, default=20260914)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
+    tasks = ROUTING_TASKS if args.mode == "routing" else TASKS
+    args.tasks = args.tasks or list(tasks)
+    if set(args.tasks) - tasks.keys():
+        parser.error(f"choose tasks for {args.mode} from {', '.join(tasks)}")
     if args.timeout <= 0 or args.max_budget_usd <= 0:
         parser.error("timeout and budget must be positive")
     args.python = args.python.absolute()
     try:
-        runtime = python_runtime(args.python)
+        runtime = python_runtime(args.python, scientific=args.mode != "routing")
         overrides = dict(value.split("=", 1) for value in args.cli)
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
         parser.error(str(exc))
+    scopes = {"explicit-file": "explicit skill-library selection; not native discovery",
+              "native": "native Codex discovery and implicit selection from task-only prompts",
+              "routing": "bilingual Codex routing based on observed native reads",
+              "paired": "same-input numerical acceptance with and without repository skills"}
     report = {"schema_version": 2,
-              "protocol_version": NATIVE_PROTOCOL_VERSION if args.mode == "native" else PROTOCOL_VERSION,
+              "protocol_version": PROTOCOLS[args.mode],
               "recorded_at": datetime.now(timezone.utc).isoformat(),
-              "evaluation_mode": args.mode, "selection_tested": True,
-              "native_activation_tested": args.mode == "native",
-              "scope": ("native Codex discovery and implicit selection from task-only prompts"
-                        if args.mode == "native" else "explicit skill-library selection; not native discovery"),
+              "evaluation_mode": args.mode, "selection_tested": False,
+              "native_activation_tested": False,
+              "scope": scopes[args.mode],
               "runtime": {key: runtime[key] for key in ("python", "libraries")},
               "results": []}
     for agent in args.agents:
         cli = overrides.get(agent) or shutil.which(CLI_NAMES[agent])
         reason = ("cli_missing" if not cli or not Path(cli).is_file() else
                   "adapter_not_implemented" if agent not in SUPPORTED else
-                  "native_adapter_not_implemented" if args.mode == "native" and agent != "codex" else
+                  "native_adapter_not_implemented" if args.mode != "explicit-file" and agent != "codex" else
                   "isolation_unavailable" if not shutil.which("bwrap") else None)
         version = None
         if not reason:
@@ -550,18 +622,32 @@ def main(argv=None) -> int:
             match = re.search(r"\b\d+\.\d+\.\d+(?:[-.][\w.-]+)?", version_result.stdout)
             version = match.group(0) if match else "unknown"
         preceding_blocker = None
+        modes = ("native", "baseline") if args.mode == "paired" else (args.mode,)
         for task in args.tasks:
-            result = ({"agent": agent, "task": task, "status": "not-run", "reason": reason}
-                      if reason else
-                      {"agent": agent, "task": task, "status": "not-run",
-                       "reason": preceding_blocker["reason"], "blocked_by_task": preceding_blocker["task"]}
-                      if preceding_blocker else run_one(agent, task, Path(cli).absolute(), args, runtime))
-            if result["status"] == "blocked":
-                preceding_blocker = result
-            result["cli_version"] = version
-            report["results"].append(result)
-            write_json(args.output, report)
-    return 0 if all(r["status"] == "passed" for r in report["results"]) else 1
+            for mode in modes:
+                if reason or preceding_blocker:
+                    result = {"agent": agent, "task": task, "status": "not-run",
+                              "reason": reason or preceding_blocker["reason"]}
+                    if preceding_blocker:
+                        result["blocked_by_task"] = preceding_blocker["task"]
+                else:
+                    run_args = argparse.Namespace(**{**vars(args), "mode": mode})
+                    result = run_one(agent, task, Path(cli).absolute(), run_args, runtime)
+                    if result["status"] == "blocked":
+                        preceding_blocker = result
+                result.update(cli_version=version, evaluation_mode=mode)
+                report["results"].append(result)
+                if mode != "baseline" and result.get("exit_code") == 0 and result.get("reason") != "timeout":
+                    report["selection_tested"] = True
+                    report["native_activation_tested"] = mode != "explicit-file"
+                if mode == "baseline":
+                    report.setdefault("comparisons", []).append(compare_pair(*report["results"][-2:]))
+                if mode == "routing":
+                    report["routing_summary"] = routing_summary(report["results"])
+                write_json(args.output, report)
+    passed = (all(r["status"] == "passed" for r in report["results"])
+              and all(c["comparable"] for c in report.get("comparisons", [])))
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":

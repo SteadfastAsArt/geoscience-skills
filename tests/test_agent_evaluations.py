@@ -1,6 +1,7 @@
 """Free, standard-library tests of fixtures, graders and evidence handling."""
 
 import copy
+from contextlib import nullcontext
 import json
 import os
 from pathlib import Path
@@ -14,7 +15,9 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from evals.cases import grade, make_fixture, read_segy
-from scripts.evaluate_agents import classify_failure, extract_evidence, stage_workspace, sandbox_command, main, summarize_discovery
+from evals.routing import CASES, ROUTING_TASKS, grade_routing, routing_prompt, routing_summary
+from scripts.evaluate_agents import (assess_task, classify_failure, compare_pair, extract_evidence, main,
+                                     sandbox_command, stage_workspace, summarize_discovery)
 from scripts.validate_skills import find_skill_dirs
 
 
@@ -87,9 +90,21 @@ class AcceptanceTests(unittest.TestCase):
         oracle = self.las()
         target = self.work / "parent-only.json"
         target.write_text(json.dumps(oracle["expected"]))
-        (self.work / "result.json").unlink()
-        (self.work / "result.json").symlink_to(target)
-        result = grade("las-qc", self.work, oracle)
+        output = self.work / "result.json"
+        output.unlink()
+        link_check = nullcontext()
+        try:
+            output.symlink_to(target)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) != 1314:
+                raise
+            # Unprivileged Windows: simulate only the link flag. The real output
+            # remains readable and numerically correct if the check regresses.
+            output.write_bytes(target.read_bytes())
+            real_check = Path.is_symlink
+            link_check = patch.object(Path, "is_symlink", lambda p: p == output or real_check(p))
+        with link_check:
+            result = grade("las-qc", self.work, oracle)
         self.assertFalse(result["passed"])
         self.assertIsNone(result["output_sha256"])
 
@@ -120,6 +135,48 @@ class AcceptanceTests(unittest.TestCase):
         self.assertFalse((workspace / "skills").exists())
         self.assertEqual(len(list((workspace / ".agents/skills").glob("*/SKILL.md"))), len(find_skill_dirs(ROOT)))
         self.assertEqual(oracle["protocol_version"], "native-1")
+
+    def test_control_uses_the_identical_numerical_task_with_no_repository_skills(self):
+        for task in ("las-qc", "formation-evaluation", "segy-subset"):
+            with self.subTest(task=task):
+                native, control = self.work / task / "native", self.work / task / "baseline"
+                a = stage_workspace(task, native, 1234, mode="native", skill_root=ROOT / "lasio")
+                b = stage_workspace(task, control, 1234, mode="baseline")
+                self.assertTrue(a["catalog"])
+                self.assertEqual(b["catalog"], [])
+                self.assertFalse(any((control / ".agents/skills").iterdir()))
+                self.assertFalse((control / "skill-catalog.json").exists())
+                self.assertFalse((control / "skills").exists())
+                self.assertEqual((native / "TASK.md").read_bytes(), (control / "TASK.md").read_bytes())
+                for key in ("expected", "input_files_sha256", "prompt_sha256", "protocol_version"):
+                    self.assertEqual(a[key], b[key])
+
+    def test_baseline_grades_results_without_requiring_a_read_and_rejects_contamination(self):
+        oracle = {**self.las(), "catalog": []}
+        result = {"evaluation_mode": "baseline", "native_discovery": {"passed": True},
+                  "expected_skill": None, "skill_read_evidence": [], "observed_skill_reads": []}
+        self.assertTrue(assess_task("las-qc", self.work, oracle, result))
+        self.assertIsNone(result["skill_selection_verified"])
+        self.assertFalse(result["native_activation_verified"])
+        result["observed_skill_reads"] = ["lasio"]
+        self.assertFalse(assess_task("las-qc", self.work, oracle, result))
+        self.assertTrue(result["numerical_checks"]["passed"])
+        result["observed_skill_reads"] = []
+        (self.work / "result.json").write_text("{}")
+        self.assertFalse(assess_task("las-qc", self.work, oracle, result))
+        self.assertFalse(result["numerical_checks"]["passed"])
+
+    def test_routing_workspace_has_only_the_prompt_and_native_skills(self):
+        workspace = self.work / "routing"
+        oracle = stage_workspace("log-header-zh", workspace, 1, mode="routing", skill_root=ROOT / "lasio")
+        prompt = (workspace / "TASK.md").read_text(encoding="utf-8")
+        self.assertEqual(prompt, routing_prompt("log-header-zh"))
+        self.assertIn("缺失值", prompt)
+        self.assertNotIn("lasio", prompt)
+        self.assertFalse((workspace / "skill-catalog.json").exists())
+        self.assertFalse(any((workspace / "inputs").iterdir()))
+        self.assertEqual([entry["name"] for entry in oracle["catalog"]], ["lasio"])
+        self.assertNotIn("expected", oracle)
 
     def test_workflow_accepts_nulls_clipping_and_gap_preservation(self):
         oracle = make_fixture("formation-evaluation", self.work / "inputs")
@@ -154,6 +211,15 @@ class AcceptanceTests(unittest.TestCase):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_control_discovery_requires_affirmative_empty_repository_inventory(self):
+        def response(skills, errors=()):
+            return {"result": {"data": [{"cwd": "/workspace", "skills": skills, "errors": errors}]}}
+        self.assertTrue(summarize_discovery(response([]), [], baseline=True)["passed"])
+        self.assertFalse(summarize_discovery(response([]), [])["passed"])
+        skill = {"name": "lasio", "scope": "repo", "enabled": True}
+        for event in ({}, response([], ["failed"]), response([skill]), {"error": "failed"}):
+            self.assertFalse(summarize_discovery(event, [], baseline=True)["passed"])
+
     def test_native_scanner_requires_enabled_exact_repository_path(self):
         catalog = [{"name": "lasio", "path": ".agents/skills/lasio/SKILL.md"}]
         skill = {"name": "lasio", "path": "/workspace/.agents/skills/lasio/SKILL.md", "scope": "repo", "enabled": True}
@@ -189,7 +255,7 @@ class EvidenceTests(unittest.TestCase):
             output = Path(directory) / "report.json"
             runtime = {"python": "3.11", "libraries": {}}
             with patch("scripts.evaluate_agents.python_runtime", return_value=runtime), \
-                 patch("scripts.evaluate_agents.shutil.which", return_value="/usr/bin/true"), \
+                 patch("scripts.evaluate_agents.shutil.which", return_value=sys.executable), \
                  patch("scripts.evaluate_agents.subprocess.run", return_value=SimpleNamespace(stdout="2.1.270")), \
                  patch("scripts.evaluate_agents.run_one", return_value={
                      "agent": "claude", "task": "las-qc", "status": "blocked",
@@ -205,22 +271,26 @@ class EvidenceTests(unittest.TestCase):
     def test_sandbox_mounts_private_home_and_readonly_inputs_not_host_root(self):
         with tempfile.TemporaryDirectory() as directory:
             run = Path(directory)
-            command, env, _ = sandbox_command("claude", Path("/usr/bin/true"),
-                                              Path("/usr/bin/python3"),
-                                              {"prefix": "/usr", "base_prefix": "/usr"}, run, 1)
+            home = str(run / "host-home")
+            prefix = str(run / "runtime")
+            with patch.dict(os.environ, HOME=home, CODEX_THREAD_ID="private"):
+                command, env, _ = sandbox_command("claude", Path(sys.executable), Path(sys.executable),
+                                                  {"prefix": prefix, "base_prefix": prefix}, run, 1)
             mounts = [command[i + 1:i + 3] for i, part in enumerate(command)
                       if part in ("--ro-bind", "--bind")]
             self.assertNotIn(["/", "/"], mounts)
-            self.assertIn([str(run / "state/home"), os.environ["HOME"]], mounts)
+            self.assertIn([str(run / "state/home"), home], mounts)
             self.assertIn([str(run / "workspace/inputs"), "/workspace/inputs"], mounts)
-            self.assertEqual(env["HOME"], os.environ["HOME"])
+            self.assertEqual(env["HOME"], home)
             self.assertNotIn("CODEX_THREAD_ID", env)
 
     def test_unsafe_runtime_mount_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
-            with self.assertRaises(ValueError):
-                sandbox_command("claude", Path("/usr/bin/true"), Path("/usr/bin/python3"),
-                                {"prefix": "/", "base_prefix": "/usr"}, Path(directory), 1)
+            run = Path(directory)
+            with patch.dict(os.environ, HOME=str(run / "host-home")), self.assertRaisesRegex(
+                    ValueError, "refusing a runtime mount"):
+                sandbox_command("claude", Path(sys.executable), Path(sys.executable),
+                                {"prefix": "/", "base_prefix": str(run / "runtime")}, run, 1)
 
     def test_codex_successful_tool_read_required(self):
         def event(command, code, output="name: segyio\ndescription: SEG-Y processing"):
@@ -257,6 +327,113 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(classify_failure("Invalid API key secret-value", False, 1), "authentication_unavailable")
         self.assertEqual(classify_failure("bwrap: cannot mount", False, 1), "isolation_unavailable")
         self.assertEqual(classify_failure("", True, -9), "timeout")
+
+
+class RoutingTests(unittest.TestCase):
+    @staticmethod
+    def evidence(*skills):
+        events = [{"type": "item.completed", "item": {"type": "command_execution",
+                   "command": f"cat .agents/skills/{skill}/SKILL.md", "exit_code": 0,
+                   "aggregated_output": f"---\nname: {skill}\n---"}} for skill in skills]
+        events.extend([{"type": "item.completed", "item": {"type": "agent_message", "text": "Answer"}},
+                       {"type": "turn.completed"}])
+        return extract_evidence("codex", "\n".join(map(json.dumps, events)))
+
+    def test_cases_are_bilingual_with_real_targets_and_no_explicit_instruction(self):
+        inventory = {directory.name for directory in find_skill_dirs(ROOT)}
+        self.assertTrue(any(case.primary is None for case in CASES.values()))
+        self.assertIn("using-geoscience-skills", {case.primary for case in CASES.values()})
+        for key, case in CASES.items():
+            self.assertLessEqual(set(case.companions), inventory)
+            if case.primary:
+                self.assertIn(case.primary, inventory)
+                self.assertNotIn(case.primary, case.zh)
+                self.assertNotIn(case.primary, case.en)
+            self.assertRegex(case.zh, r"[一-鿿]")
+            for language in ("zh", "en"):
+                task = f"{key}-{language}"
+                self.assertIn(task, ROUTING_TASKS)
+                self.assertNotIn("SKILL.md", routing_prompt(task))
+                reads = [case.primary] if case.primary else []
+                self.assertTrue(grade_routing(task, self.evidence(*reads))["passed"])
+
+    def test_confusable_routes_reject_the_wrong_skill_and_unneeded_reads(self):
+        for task, expected, other in (("trace-subset-zh", "segyio", "segysak"),
+                                      ("log-project-en", "welly", "lasio"),
+                                      ("kriging-variance-zh", "scikit-gstat", "geostatspy")):
+            self.assertTrue(grade_routing(task, self.evidence(other))["missing_primary"])
+            result = grade_routing(task, self.evidence(expected, other))
+            self.assertFalse(result["passed"])
+            self.assertEqual(result["unexpected_reads"], [other])
+        self.assertTrue(grade_routing("labelled-cube-en", self.evidence("segysak", "xarray"))["passed"])
+
+    def test_negative_cases_need_completed_responses_and_no_ambiguous_or_observed_reads(self):
+        for evidence in (extract_evidence("codex", ""), self.evidence("lasio"),
+                         {**self.evidence(), "unresolved_skill_commands": 1}):
+            self.assertFalse(grade_routing("lidar-las-zh", evidence)["passed"])
+        command = {"type": "command_execution", "command": "more .agents/skills/lasio/SKILL.md",
+                   "exit_code": 0, "aggregated_output": "name: lasio"}
+        evidence = extract_evidence("codex", json.dumps({"type": "item.completed", "item": command}))
+        self.assertEqual(evidence["unresolved_skill_commands"], 1)
+
+    def test_summary_separates_locales_false_positives_misses_and_blockers(self):
+        results = [{"task": "log-header-en", "status": "not-run"}]
+        for task, observed in (("trace-subset-zh", "lasio"), ("lidar-las-en", "lasio"),
+                               ("log-project-en", "welly")):
+            checks = grade_routing(task, self.evidence(observed))
+            results.append({"task": task, "status": "passed" if checks["passed"] else "failed",
+                            "routing_checks": checks, "exit_code": 0, "reason": None})
+        summary = routing_summary(results)
+        self.assertEqual(summary["en"]["false_activations"], 1)
+        self.assertEqual(summary["en"]["unscored"], 1)
+        self.assertEqual(summary["en"]["passed"], 1)
+        self.assertEqual(summary["zh"]["missing_primary"], 1)
+        self.assertEqual(summary["zh"]["positives_with_unexpected_reads"], 1)
+
+
+class ComparisonTests(unittest.TestCase):
+    @staticmethod
+    def arm(mode):
+        return {"agent": "codex", "task": "las-qc", "seed": 123, "prompt_sha256": "prompt",
+                "evaluation_mode": mode, "input_files_sha256": {"well.las": "data"},
+                "protocol_version": "native-1", "configured_model": "m", "observed_models": ["m"],
+                "limits": {"timeout_seconds": 30}, "cli_version": "1.0.0", "exit_code": 0,
+                "completed_response": True,
+                "native_discovery": {"passed": True}, "baseline_clean": mode == "baseline",
+                "numerical_checks": {"passed": mode == "native"}, "status": "failed",
+                "reason": "task_incomplete"}
+
+    def test_control_acceptance_is_independent_of_skill_selection(self):
+        native, baseline = self.arm("native"), self.arm("baseline")
+        for left, right, delta in ((True, False, 1), (True, True, 0), (False, True, -1)):
+            native["numerical_checks"]["passed"] = left
+            baseline["numerical_checks"]["passed"] = right
+            self.assertEqual(compare_pair(native, baseline)["native_minus_baseline"], delta)
+
+    def test_unmatched_unfinished_or_contaminated_pairs_get_no_delta(self):
+        native, baseline = self.arm("native"), self.arm("baseline")
+        for mismatch in ({"seed": 999}, {"input_files_sha256": {}}, {"prompt_sha256": "different"},
+                         {"observed_models": ["other"]}, {"baseline_clean": False}, {"reason": "timeout"},
+                         {"status": "blocked"}, {"status": "not-run"}, {"exit_code": 1}, {"completed_response": False}):
+            result = compare_pair(native, {**baseline, **mismatch})
+            self.assertFalse(result["comparable"])
+            self.assertIsNone(result["native_minus_baseline"])
+        missing = {"configured_model": None, "observed_models": []}
+        self.assertFalse(compare_pair({**native, **missing}, {**baseline, **missing})["comparable"])
+
+    def test_paired_command_runs_two_modes_and_preserves_the_failed_control(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "report.json"
+            with patch("scripts.evaluate_agents.python_runtime", return_value={"python": "3.11", "libraries": {}}), \
+                 patch("scripts.evaluate_agents.shutil.which", return_value=sys.executable), \
+                 patch("scripts.evaluate_agents.subprocess.run", return_value=SimpleNamespace(stdout="1.0.0")), \
+                 patch("scripts.evaluate_agents.run_one", side_effect=lambda a, t, c, args, r: self.arm(args.mode)) as run:
+                code = main(["--mode", "paired", "--tasks", "las-qc", "--python", sys.executable,
+                             "--output", str(output)])
+            self.assertEqual(code, 1)
+            self.assertEqual([call.args[3].mode for call in run.call_args_list], ["native", "baseline"])
+            report = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(report["comparisons"][0]["native_minus_baseline"], 1)
 
 
 if __name__ == "__main__":

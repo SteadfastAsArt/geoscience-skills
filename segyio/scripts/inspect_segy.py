@@ -114,7 +114,7 @@ def inspect_segy(filepath: str, trace_indices: list = None, text_only: bool = Fa
                 if 0 <= idx < f.tracecount:
                     h = f.header[idx]
                     info['trace_headers'][idx] = {
-                        field.name: h[field]
+                        str(field): h[field]
                         for field in segyio.TraceField.enums()
                         if h[field] != 0
                     }

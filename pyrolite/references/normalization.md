@@ -13,11 +13,9 @@ Used for REE (Rare Earth Element) patterns.
 
 | Reference | Code | Source |
 |-----------|------|--------|
-| McDonough & Sun 1995 | `Chondrite_McDonough1995` | Most commonly used |
-| Sun & McDonough 1989 | `Chondrite_SunMcDonough1989` | Widely cited |
-| Boynton 1984 | `Chondrite_Boynton1984` | Classic reference |
-| Anders & Grevesse 1989 | `Chondrite_AndersGrevesse1989` | CI chondrite |
-| Palme & O'Neill 2014 | `Chondrite_PalmeONeill2014` | Updated values |
+| McDonough & Sun 1995 | `Chondrite_MS95` | Most commonly used |
+| Sun & McDonough 1989 | `Chondrite_SM89` | Widely cited |
+| Palme & O'Neill 2014 | `Chondrite_PON` | Updated values |
 
 ### Chondrite Values (McDonough & Sun 1995, ppm)
 
@@ -37,10 +35,9 @@ Used for multi-element spider diagrams.
 
 | Reference | Code | Description |
 |-----------|------|-------------|
-| Primitive Mantle (McDonough 1995) | `PM_McDonough1995` | Most common for spider diagrams |
-| Primitive Mantle (Sun 1989) | `PM_SunMcDonough1989` | Alternative PM values |
-| Depleted Mantle | `DM_Salters2004` | For MORB source |
-| Pyrolite | `Pyrolite_McDonough1995` | Bulk silicate Earth |
+| Primitive Mantle (Sun & McDonough 1989) | `PM_SM89` | Alternative PM values |
+| Depleted Mantle | `DM_SS2004` | For MORB source |
+| Pyrolite | `Pyrolite_MS95` | Bulk silicate Earth |
 
 ### Primitive Mantle Values (McDonough & Sun 1995, ppm)
 
@@ -60,11 +57,10 @@ Used for comparison with crustal rocks.
 
 | Reference | Code | Description |
 |-----------|------|-------------|
-| Upper Continental Crust | `UCC_RudnickGao2003` | Most used for crustal studies |
-| Upper Crust (Taylor 1981) | `UCC_TaylorMcLennan1985` | Classic reference |
-| Bulk Continental Crust | `BCC_RudnickGao2003` | Bulk crust average |
-| Lower Continental Crust | `LCC_RudnickGao2003` | Mafic lower crust |
-| PAAS | `PAAS_TaylorMcLennan1985` | Post-Archean Australian Shale |
+| Upper Continental Crust | `UCC_RG2003` | Most used for crustal studies |
+| Bulk Continental Crust | `BCC_RG2003` | Bulk crust average |
+| Lower Continental Crust | `LCC_RG2003` | Mafic lower crust |
+| PAAS | `PAAS_TM1985` | Post-Archean Australian Shale |
 
 ### Upper Continental Crust Values (Rudnick & Gao 2003, ppm)
 
@@ -84,8 +80,8 @@ Used for ocean floor basalts and mantle-derived rocks.
 
 | Reference | Code | Description |
 |-----------|------|-------------|
-| N-MORB (Sun & McDonough) | `NMORB_SunMcDonough1989` | Normal MORB |
-| E-MORB (Sun & McDonough) | `EMORB_SunMcDonough1989` | Enriched MORB |
+| N-MORB (Sun & McDonough) | `NMORB_SM89` | Normal MORB |
+| E-MORB (Sun & McDonough) | `EMORB_SM89` | Enriched MORB |
 | Average MORB | `MORB_Gale2013` | Updated global average |
 
 ### N-MORB Values (Sun & McDonough 1989, ppm)
@@ -108,11 +104,11 @@ Used for ocean floor basalts and mantle-derived rocks.
 from pyrolite.geochem.norm import get_reference_composition
 
 # Get reference
-chondrite = get_reference_composition('Chondrite_McDonough1995')
-pm = get_reference_composition('PM_McDonough1995')
+chondrite = get_reference_composition('Chondrite_MS95')
+pm = get_reference_composition('PM_SM89')
 
 # View available elements
-print(chondrite.index.tolist())
+print(chondrite.comp.index.tolist())
 ```
 
 ### List All Available References
@@ -121,7 +117,7 @@ from pyrolite.geochem.norm import all_reference_compositions
 
 # Get all available reference names
 refs = all_reference_compositions()
-print(refs)
+print(sorted(refs))
 ```
 
 ### Normalize Data
@@ -130,7 +126,7 @@ import pandas as pd
 from pyrolite.geochem.norm import get_reference_composition
 
 df = pd.read_csv('samples.csv')
-chondrite = get_reference_composition('Chondrite_McDonough1995')
+chondrite = get_reference_composition('Chondrite_MS95')
 
 # Normalize REE data
 df_norm = df.pyrochem.normalize_to(chondrite, units='ppm')
@@ -142,8 +138,7 @@ import matplotlib.pyplot as plt
 from pyrolite.geochem.norm import get_reference_composition
 
 # Get different references
-chond_mc = get_reference_composition('Chondrite_McDonough1995')
-chond_bo = get_reference_composition('Chondrite_Boynton1984')
+chond_mc = get_reference_composition('Chondrite_MS95')
 
 # Plot comparison
 fig, axes = plt.subplots(1, 2, figsize=(12, 5))
@@ -159,11 +154,11 @@ axes[1].set_title('Boynton 1984')
 
 | Rock Type | Recommended Reference |
 |-----------|----------------------|
-| Any rock (REE only) | Chondrite_McDonough1995 |
-| Mantle-derived (spider) | PM_McDonough1995 |
-| Ocean basalts | NMORB_SunMcDonough1989 |
-| Crustal rocks | UCC_RudnickGao2003 |
-| Sedimentary | PAAS_TaylorMcLennan1985 |
+| Any rock (REE only) | Chondrite_MS95 |
+| Mantle-derived (spider) | PM_SM89 |
+| Ocean basalts | NMORB_SM89 |
+| Crustal rocks | UCC_RG2003 |
+| Sedimentary | PAAS_TM1985 |
 | Arc volcanics | PM or NMORB |
 
 ## Key References

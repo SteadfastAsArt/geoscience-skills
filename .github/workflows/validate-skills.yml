@@ -8,7 +8,10 @@ on:
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
@@ -21,16 +24,16 @@ jobs:
         run: pip install pyyaml
 
       - name: Validate skills
-        run: python3 scripts/validate_skills.py
+        run: python scripts/validate_skills.py
 
       - name: Check generated platform manifests
-        run: python3 scripts/sync_manifests.py --check
+        run: python scripts/sync_manifests.py --check
 
       - name: Check per-skill scientific coverage inventory
-        run: python3 scripts/check_coverage.py --check
+        run: python scripts/check_coverage.py --check
 
       - name: Run validation and manifest regression tests
-        run: python3 -m unittest discover -s tests -v
+        run: python -m unittest discover -s tests -v
 
   installation:
     runs-on: ${{ matrix.os }}

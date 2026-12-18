@@ -1,14 +1,12 @@
 ---
 name: disba
-description: |
-  Compute Rayleigh and Love wave phase/group dispersion and sensitivity kernels
-  for one-dimensional isotropic layered Earth models. Use when forward modelling
-  velocity profiles, comparing layered models, or preparing numerical derivatives
-  for a separately defined inversion. Does not extract observed dispersion from
-  waveforms or perform tomography.
+description: >-
+  Predict Rayleigh or Love wave dispersion and sensitivity kernels for layered 1D
+  velocity models. Use for forward curves, not for picking observed arrivals or
+  fitting tomography.
 license: MIT
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
   author: Geoscience Skills
   tags: '["Surface Waves", "Dispersion", "Rayleigh", "Love", "Seismology", "Disba", "Phase Velocity", "Group Velocity"]'
   dependencies: '["disba>=0.7.0", "numpy", "numba"]'

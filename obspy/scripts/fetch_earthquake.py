@@ -216,7 +216,7 @@ def main():
     args = parser.parse_args()
 
     # Validate arguments
-    if not args.event_id and not (args.lat and args.lon and args.time):
+    if not args.event_id and (args.lat is None or args.lon is None or not args.time):
         parser.error("Either --event-id or (--lat, --lon, --time) required")
 
     stations = args.stations.split(",") if args.stations else None

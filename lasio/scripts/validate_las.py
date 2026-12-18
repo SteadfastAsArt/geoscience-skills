@@ -38,7 +38,7 @@ def validate_las(filepath: str) -> dict:
         return report
 
     # Basic info
-    report["info"]["version"] = las.version.get("VERS", {}).get("value", "Unknown")
+    report["info"]["version"] = las.version.get("VERS", "Unknown").value
     report["info"]["n_curves"] = len(las.curves)
     report["info"]["n_samples"] = len(las.data) if las.data.size > 0 else 0
 
@@ -69,11 +69,15 @@ def validate_las(filepath: str) -> dict:
         report["warnings"].append("Depth values are not monotonic")
 
     # Check for null values
-    null_val = las.well.get("NULL", {}).get("value", -999.25)
+    null_val = las.well.get("NULL", "-999.25").value
     try:
         null_val = float(null_val)
         for curve in las.curves:
-            null_count = np.sum(curve.data == null_val)
+            # lasio decodes declared numeric nulls as NaN in non-index curves.
+            missing = curve.data == null_val
+            if np.issubdtype(curve.data.dtype, np.floating):
+                missing |= np.isnan(curve.data)
+            null_count = np.count_nonzero(missing)
             if null_count > 0:
                 pct = 100 * null_count / len(curve.data)
                 if pct > 50:

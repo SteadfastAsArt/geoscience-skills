@@ -1,19 +1,15 @@
 ---
 name: verde
-description: |
-  Spatial data gridding and interpolation with a machine-learning style API. Process
-  geographic and Cartesian point data onto regular grids. Use when the agent needs to:
-  (1) Grid scattered spatial data onto regular grids, (2) Interpolate point data using
-  splines, linear, or cubic methods, (3) Process geographic coordinates with projections,
-  (4) Reduce large datasets using block averaging, (5) Remove polynomial trends from
-  spatial data, (6) Cross-validate gridding parameters, (7) Create processing pipelines
-  with Chain, (8) Grid vector data like GPS velocities.
+description: >-
+  Grid scattered geographic or Cartesian observations with Verde. Use for
+  projected splines, block reduction, trend removal and cross-validation of scalar
+  or GNSS vector fields.
 license: MIT
 metadata:
-  version: 1.0.1
+  version: "1.0.2"
   author: Geoscience Skills
   tags: '["Gridding", "Interpolation", "Spatial Analysis", "Fatiando", "Cross-Validation", "Verde", "Spline", "Block Reduction"]'
-  dependencies: '["verde>=1.8.0", "numpy", "scipy"]'
+  dependencies: '["verde>=1.8.0", "numpy", "scipy", "pyproj", "pandas", "xarray"]'
   complements: '["harmonica", "geostatspy", "scikit-gstat", "pyvista"]'
   workflow_role: analysis
   skill_type: domain

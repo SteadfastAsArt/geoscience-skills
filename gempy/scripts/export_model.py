@@ -150,12 +150,17 @@ def export_to_vtk(geo_model, sol, output_path: str) -> str:
     y = np.linspace(extent[2], extent[3], resolution[1] + 1)
     z = np.linspace(extent[4], extent[5], resolution[2] + 1)
 
-    grid = pv.RectilinearGrid(x, y, z)
-    grid.cell_data["lithology"] = lith_block
-
     output_path = Path(output_path)
     if output_path.suffix not in [".vtk", ".vti", ".vtr"]:
         output_path = output_path.with_suffix(".vtr")
+    if output_path.suffix == ".vti":
+        grid = pv.ImageData(dimensions=np.asarray(resolution) + 1,
+                            origin=(x[0], y[0], z[0]),
+                            spacing=(x[1] - x[0], y[1] - y[0], z[1] - z[0]))
+    else:
+        grid = pv.RectilinearGrid(x, y, z)
+    # Dense GemPy samples vary fastest along Z, VTK cells along X.
+    grid.cell_data["lithology"] = np.asarray(lith_block).reshape(resolution).ravel(order="F")
 
     grid.save(str(output_path))
     return str(output_path)

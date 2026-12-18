@@ -48,7 +48,7 @@ def calculate_normal_gravity(latitude: np.ndarray, height: np.ndarray) -> np.nda
     import boule as bl
 
     ellipsoid = bl.WGS84
-    return ellipsoid.normal_gravity(latitude, height)
+    return ellipsoid.normal_gravity((np.zeros_like(latitude), latitude, height))
 
 
 def calculate_free_air_anomaly(
@@ -82,7 +82,7 @@ def calculate_bouguer_correction(
     """
     import harmonica as hm
 
-    return hm.bouguer_correction(height, density=density)
+    return hm.bouguer_correction(height, density_crust=density)
 
 
 def calculate_terrain_correction(

@@ -22,7 +22,7 @@ class ValidatorTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix="geoscience-validator-")
         self.addCleanup(self.temporary.cleanup)
-        self.root = Path(self.temporary.name)
+        self.root = Path(self.temporary.name).resolve()
 
     def skill(self, relative="sample", metadata=None, body="Useful instructions.\n", **fields):
         directory = self.root / relative

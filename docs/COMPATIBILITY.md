@@ -51,7 +51,7 @@ establish that this project's scientific workflows have been run in that agent.
 
 | Agent | `--agent` identifier | Native skill support and usage notes |
 | --- | --- | --- |
-| Codex | `codex` | Reads skill names/descriptions and loads instructions when selected; scripts and references are supported. See [OpenAI's Build skills guide](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills). |
+| Codex | `codex` | Codex CLI 0.176.0 and later default to names and locations in the initial list. Descriptions remain required and can be included with the CLI feature setting. Instructions load on selection; scripts and references are supported. See [OpenAI's Build skills guide](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills). |
 | Claude Code | `claude-code` | Supports standard skills and its own additional skill/plugin features. See [Claude Code skills](https://code.claude.com/docs/en/skills). |
 | GitHub Copilot | `github-copilot` | Agent Skills are documented for several Copilot clients, including CLI and IDE agent modes. Check the relevant client and repository settings. See [GitHub Agent Skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills). |
 | Gemini CLI | `gemini-cli` | Supports skill discovery and activation. Use `/skills list` and `/skills reload` to inspect or refresh the session; activation follows Gemini's consent flow. See [Gemini CLI skills](https://geminicli.com/docs/cli/skills/). |

@@ -1,18 +1,15 @@
 ---
 name: harmonica
-description: |
-  Gravity and magnetic data processing and forward modelling using Fatiando a Terra.
-  Use when the agent needs to: (1) Compute gravity forward models (point masses, prisms,
-  tesseroids), (2) Apply terrain/Bouguer corrections, (3) Grid scattered potential
-  field data with equivalent sources, (4) Perform upward/downward continuation,
-  (5) Calculate magnetic anomalies from magnetized bodies, (6) Apply derivative
-  filters (gradients, tilt angle), (7) Process regional or local gravity surveys.
+description: >-
+  Correct gravity observations, model gravity and magnetic fields or fit
+  equivalent sources with Harmonica. Use boule for reference ellipsoid
+  calculations and simpeg for survey inversion.
 license: MIT
 metadata:
-  version: 1.0.1
+  version: "1.0.2"
   author: Geoscience Skills
   tags: '["Gravity", "Magnetics", "Potential Fields", "Forward Modelling", "Fatiando"]'
-  dependencies: '["harmonica>=0.6.0", "numpy", "verde"]'
+  dependencies: '["harmonica>=0.6.0", "numpy", "verde", "boule>=0.6.0", "vtk", "pandas"]'
   complements: '["verde", "pyvista"]'
   workflow_role: analysis
   skill_type: domain

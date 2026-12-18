@@ -117,46 +117,30 @@ def deconvolve(
     info = {"solver": solver}
 
     if solver == "normal":
-        # Normal equations (direct solve)
-        if regularization > 0:
-            Reg = pylops.SecondDerivative(n, dtype="float64")
-            x_est = pylops.optimization.leastsquares.NormalEquationsInversion(
-                C, [Reg], seismic, epsNRs=[regularization]
-            )
-        else:
-            x_est = pylops.optimization.leastsquares.NormalEquationsInversion(
-                C, None, seismic
-            )
-
+        regs = [pylops.SecondDerivative(n, dtype="float64")] if regularization > 0 else []
+        x_est, info["istop"] = pylops.optimization.leastsquares.normal_equations_inversion(
+            C, seismic, regs, epsRs=[regularization] if regs else None, maxiter=niter
+        )
     elif solver == "lsqr":
-        # LSQR iterative solver
-        x_est, istop, itn, *_ = pylops.optimization.solver.lsqr(
+        from scipy.sparse.linalg import lsqr
+        x_est, info["istop"], info["iterations"], *_ = lsqr(
             C, seismic, damp=noise_level, iter_lim=niter
         )
-        info["iterations"] = itn
-        info["istop"] = istop
-
     elif solver == "cgls":
-        # Conjugate gradient least squares
-        x_est, itn, cost = pylops.optimization.solver.cgls(C, seismic, niter=niter)
-        info["iterations"] = itn
-        info["cost_history"] = cost
-
+        x_est, info["istop"], info["iterations"], _, _, info["cost_history"] = (
+            pylops.optimization.basic.cgls(C, seismic, niter=niter)
+        )
     elif solver == "fista":
-        # Sparse recovery with L1 regularization
-        x_est, itn, cost = pylops.optimization.sparsity.fista(
-            C, seismic, niter=niter, eps=regularization, returninfo=True
+        x_est, info["iterations"], info["cost_history"] = pylops.optimization.sparsity.fista(
+            C, seismic, niter=niter, eps=regularization
         )
-        info["iterations"] = itn
-        info["cost_history"] = cost
-
     elif solver == "regularized":
-        # Regularized inversion with smoothness
-        Reg = pylops.SecondDerivative(n, dtype="float64")
-        x_est = pylops.optimization.leastsquares.RegularizedInversion(
-            C, [Reg], seismic, epsRs=[regularization]
+        reg = pylops.SecondDerivative(n, dtype="float64")
+        x_est, info["istop"], info["iterations"], *_ = (
+            pylops.optimization.leastsquares.regularized_inversion(
+                C, seismic, [reg], epsRs=[regularization], iter_lim=niter
+            )
         )
-
     else:
         raise ValueError(f"Unknown solver: {solver}")
 

@@ -11,7 +11,7 @@ Usage:
     python geochemistry_plots.py <data.csv> --plot all
 
 Options:
-    --norm      Normalization reference (default: Chondrite_McDonough1995)
+    --norm      Normalization reference (default: Chondrite_MS95)
     --output    Output file path (default: display plot)
     --cols      Columns for ternary plot (comma-separated)
     --group     Column name for grouping/coloring samples
@@ -33,7 +33,7 @@ def load_data(filepath: str) -> pd.DataFrame:
     return df
 
 
-def plot_ree(df: pd.DataFrame, norm_name: str = "Chondrite_McDonough1995",
+def plot_ree(df: pd.DataFrame, norm_name: str = "Chondrite_MS95",
              group_col: str = None) -> plt.Figure:
     """
     Plot REE spider diagram.
@@ -80,7 +80,7 @@ def plot_ree(df: pd.DataFrame, norm_name: str = "Chondrite_McDonough1995",
     return fig
 
 
-def plot_spider(df: pd.DataFrame, norm_name: str = "PM_McDonough1995",
+def plot_spider(df: pd.DataFrame, norm_name: str = "PM_SM89",
                 group_col: str = None) -> plt.Figure:
     """
     Plot trace element spider diagram.
@@ -290,13 +290,13 @@ def main():
     plots = []
 
     if args.plot in ['ree', 'all']:
-        norm = args.norm or 'Chondrite_McDonough1995'
+        norm = args.norm or 'Chondrite_MS95'
         fig = plot_ree(df, norm_name=norm, group_col=args.group)
         if fig:
             plots.append(('ree', fig))
 
     if args.plot in ['spider', 'all']:
-        norm = args.norm or 'PM_McDonough1995'
+        norm = args.norm or 'PM_SM89'
         fig = plot_spider(df, norm_name=norm, group_col=args.group)
         if fig:
             plots.append(('spider', fig))

@@ -1,15 +1,12 @@
 ---
 name: landlab
-description: |
-  Landscape evolution and surface process modelling in Python. Build 2D numerical
-  models for erosion, hydrology, soil transport, and geomorphology. Use when the agent
-  needs to: (1) Model landscape evolution over time, (2) Simulate river/stream erosion,
-  (3) Route water flow across terrain, (4) Model hillslope diffusion processes,
-  (5) Simulate weathering and soil production, (6) Analyze drainage networks,
-  (7) Combine multiple geomorphic processes, (8) Load/save DEM data for modeling.
+description: >-
+  Simulate landscape evolution on Landlab grids. Use for DEM drainage routing,
+  flow accumulation, diffusion, uplift and stream-power erosion with specified
+  boundaries.
 license: MIT
 metadata:
-  version: 1.0.1
+  version: "1.0.2"
   author: Geoscience Skills
   tags: '["Landscape Evolution", "Geomorphology", "Erosion", "Surface Processes", "Flow Routing"]'
   dependencies: '["landlab>=2.6.0", "numpy", "matplotlib"]'

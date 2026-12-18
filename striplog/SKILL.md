@@ -1,15 +1,11 @@
 ---
 name: striplog
-description: |
-  Create, visualize, and analyze lithological and stratigraphic logs for well
-  data. Use when the agent needs to: (1) Create lithology columns from depth intervals,
-  (2) Parse geological descriptions into structured logs, (3) Visualize stratigraphic
-  columns with patterns and colors, (4) Perform well-to-well correlations, (5) Extract
-  statistics like net-to-gross ratios, (6) Define rock type lexicons and legends,
-  (7) Export lithology data to CSV/LAS/JSON.
+description: >-
+  Build, correlate, merge and plot lithology or stratigraphic intervals from
+  depths and descriptions. Use welly for continuous log curves.
 license: MIT
 metadata:
-  version: 1.0.1
+  version: "1.0.2"
   author: Geoscience Skills
   tags: '["Lithology", "Stratigraphy", "Well Correlation", "Visualization", "Well Logs", "Striplog", "Net-to-Gross", "Sedimentology"]'
   dependencies: '["striplog>=0.9.0", "matplotlib"]'

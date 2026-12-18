@@ -62,10 +62,10 @@ def run_environment(root, name, python, report_path=None, timeout=600):
         raise ValueError("Report already exists; choose a new output path")
     # Do not resolve a venv's python symlink into the base interpreter.
     python = Path(os.path.abspath(python))
-    probe = subprocess.run([str(python), "-I", "-B", "-c",
+    probe = subprocess.run([str(python), "-I", "-B", "-X", "utf8", "-c",
         "import sys,json,importlib.metadata as m; print(json.dumps({'python':sys.version.split()[0],"
         "'packages':{d.metadata['Name']:d.version for d in m.distributions() if d.metadata['Name']}}))"],
-        capture_output=True, text=True, timeout=30)
+        capture_output=True, text=True, encoding="utf-8", timeout=30)
     if probe.returncode:
         raise ValueError("Cannot inspect the selected scientific interpreter")
     runtime = json.loads(probe.stdout)
@@ -95,9 +95,9 @@ def run_environment(root, name, python, report_path=None, timeout=600):
                     "source_sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "passed": False}
             print(f"Running {name}/{sid}", flush=True)
             try:
-                outcome = subprocess.run([str(python), "-I", "-B", str(Path(__file__).absolute()),
+                outcome = subprocess.run([str(python), "-I", "-B", "-X", "utf8", str(Path(__file__).absolute()),
                     "--case", str(path), "--case-report", str(case_report)], cwd=root, env=env,
-                    capture_output=True, text=True, timeout=timeout)
+                    capture_output=True, text=True, encoding="utf-8", timeout=timeout)
                 print(outcome.stdout, end="")
                 print(outcome.stderr, end="", file=sys.stderr)
                 if case_report.is_file():

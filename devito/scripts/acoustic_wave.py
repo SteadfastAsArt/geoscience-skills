@@ -79,17 +79,22 @@ def run_acoustic_wave(nx: int = 101, nz: int = 101, nt: int = 500,
         )
 
     # Create computational grid
-    extent = (nx * dx, nz * dx)
+    if min(nx, nz) < 6 or nt < 3 or min(dx, dt, f0) <= 0:
+        raise ValueError("Need positive sampling and frequency, at least 6x6 cells and 3 times")
+    extent = ((nx - 1) * dx, (nz - 1) * dx)
     grid = Grid(shape=(nx, nz), extent=extent)
 
     # Velocity model
     v = Function(name='v', grid=grid, space_order=4)
-    v.data[:] = create_velocity_model(nx, nz)
+    velocity = create_velocity_model(nx, nz)
+    # Devito uses metres and milliseconds here. Keep exported velocities in m/s.
+    v.data[:] = velocity / 1000.0
+    if dt * v.data.max() / dx > 0.6:
+        raise ValueError("Reduce dt to satisfy the fourth-order 2D acoustic stability limit")
 
     # Time axis
     t0 = 0.0
-    tn = nt * dt
-    time_range = TimeAxis(start=t0, stop=tn, step=dt)
+    time_range = TimeAxis(start=t0, num=nt, step=dt)
 
     # Source: Ricker wavelet at surface center
     src = RickerSource(
@@ -134,7 +139,7 @@ def run_acoustic_wave(nx: int = 101, nz: int = 101, nt: int = 500,
     )
 
     # Receiver interpolation
-    rec_term = rec.interpolate(expr=p)
+    rec_term = rec.interpolate(expr=p.forward)
 
     # Create and run operator
     op = Operator([stencil] + src_term + rec_term, name='forward')
@@ -153,9 +158,10 @@ def run_acoustic_wave(nx: int = 101, nz: int = 101, nt: int = 500,
 
     # Prepare results
     results = {
-        'shot_record': rec.data.copy(),
-        'velocity': v.data.copy(),
-        'time_axis': np.arange(0, tn, dt),
+        # Each step interpolates p(t+dt) into rec(t). Include the zero initial state.
+        'shot_record': np.vstack((np.zeros_like(rec.data[:1]), rec.data[:-1])),
+        'velocity': velocity,
+        'time_axis': np.arange(nt) * dt,
         'x_axis': np.linspace(0, extent[0], nrec),
     }
 

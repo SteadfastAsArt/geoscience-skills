@@ -1,24 +1,25 @@
 ---
 name: geological-modelling
-description: |
-  3D geological modelling workflow from spatial data preparation through
-  implicit surface modelling and 3D visualization. Use when building
-  geological models from surface data, boreholes, or GIS inputs.
+description: >-
+  Build and validate 3D geological models from mapped contacts, boreholes
+  or GIS data. Use for workflows linking spatial preparation, GemPy or
+  LoopStructural modelling, and model checks or VTK export.
 license: MIT
 metadata:
   skill_type: workflow
-  version: 1.0.2
+  version: 1.0.3
   author: Geoscience Skills
   tags: '["Geological Modelling", "3D", "Implicit Surfaces", "GIS", "Workflow"]'
-  dependencies: '["gemgis", "gempy==2026.0.3", "gempy-engine==2026.0.3.post1", "pyvista==0.49.0"]'
+  dependencies: '["numpy", "pandas", "gemgis", "geopandas", "rasterio", "gempy==2026.0.3", "gempy-engine==2026.0.3.post1", "LoopStructural==1.8.0", "loop-interpolation==0.0.2", "pyvista==0.49.0"]'
   complements: '["gemgis", "gempy", "loopstructural", "pyvista"]'
   workflow_role: modelling
 ---
 
 # Geological Modelling Workflow
 
-End-to-end pipeline for building 3D geological models from spatial data,
-covering GIS data preparation, implicit surface modelling, and 3D visualization.
+Start with the inputs available. Use GemGIS, GeoPandas and Rasterio only for
+GIS preparation. Choose **one** modelling branch and its dependencies. The
+examples below use separate environments for GemPy and LoopStructural.
 
 ## Skill Chain
 
@@ -131,37 +132,17 @@ Optional GemPy-specific section plots use `gempy_viewer.plot_2d`.
 
 ### Stage 2b: Implicit Modelling with LoopStructural (alternative)
 
-This alternative requires its own prepared scalar-field and orientation
-constraints; it does not produce GemPy's `sol`. Its regular-grid ordering and
-stratigraphic column must be checked independently before exporting lithology.
+Use the [LoopStructural scalar-field example](references/loopstructural.md)
+for the same inclined contact as Stage 2a. It uses NumPy, pandas, LoopStructural
+and PyVista. Validate the interpolated field and its zero surface there, then
+skip Stage 3. A scalar field needs an explicit stratigraphic column before
+it can be interpreted as categorical lithology.
 
-```python
-from LoopStructural import GeologicalModel
-import pandas as pd
-
-# Prepare input DataFrames
-data = pd.DataFrame({
-    'X': x_coords, 'Y': y_coords, 'Z': z_coords,
-    'feature_name': formation_names,
-    'val': stratigraphic_values,     # Scalar values for interface position
-    'gx': gradient_x, 'gy': gradient_y, 'gz': gradient_z  # Orientation
-})
-
-# Build model
-model = GeologicalModel(
-    origin=[extent[0], extent[2], extent[4]],
-    maximum=[extent[1], extent[3], extent[5]]
-)
-model.data = data
-
-# Add features
-model.create_and_add_foliation('Stratigraphy', interpolatortype='FDI')
-model.create_and_add_fault('MainFault', displacement=100)
-
-# Update and access
-model.update()
-lithology = model.evaluate_model(model.regular_grid())
-```
+Include a fault only if its geometry, slip direction, displacement convention
+and influence extent are constrained. Build and check the fault frame **before**
+the affected foliations. Verify the resulting offset against observations on
+both sides. If these inputs are missing, state which fault interpretation
+remains unsupported. Keep any unfaulted comparison clearly labelled.
 
 ### Stage 3: Export the GemPy Cell Model (pyvista)
 
@@ -253,7 +234,7 @@ Use the geological modelling workflow when:
 
 Use individual domain skills when:
 - Only converting GIS data formats (use `gemgis` alone)
-- Only building a model with data already prepared (use `gempy` alone)
+- Only building a model with prepared data (use `gempy` or `loopstructural`)
 - Only visualizing existing VTK meshes (use `pyvista` alone)
 
 ## Common Issues
@@ -262,7 +243,7 @@ Use individual domain skills when:
 |-------|----------|
 | Model artifacts at edges | Extend model extent 10-20% beyond data coverage |
 | Insufficient contact geometry | Obtain additional constraints; label geological assumptions explicitly |
-| Fault offset direction wrong | Reverse pole_vector or swap footwall/hangingwall points |
+| Fault offset direction wrong | Check polarity, slip convention, chronology and observed offsets before changing constraints |
 | CRS mismatch between datasets | Reproject all data to common projected CRS with geopandas |
 | LoopStructural fold not honoured | Add fold axis orientation and wavelength constraints |
 | Resolution too coarse | Increase grid resolution but watch memory (50^3 = 125k cells) |
@@ -272,7 +253,8 @@ Use individual domain skills when:
 - [GemPy model construction](https://docs.gempy.org/_modules/gempy/API/initialization_API.html)
   and [structural data / groups](https://docs.gempy.org/tutorials/b_fundamentals/a01_basics.html).
 - [PyVista cell-centred uniform grids](https://tutorial.pyvista.org/tutorial/02_mesh/solutions/c_create-uniform-grid.html).
-- `tests/science/test_model_examples.py` executes the marked synthetic model and
-  export blocks using the real libraries; it checks physical bounds, cell centres,
-  categorical values, and a VTK save/read round trip. GIS files, fault networks,
-  LoopStructural and interactive rendering are outside that test's scope.
+- `tests/science/test_model_examples.py` checks the synthetic GemPy model,
+  physical bounds, cell centres, categorical values and a VTK save/read round trip.
+- `tests/science/test_loopstructural_examples.py` checks the alternative scalar
+  field and zero surface against the analytical contact. These examples do
+  not establish field accuracy, fault or fold behaviour, or interactive rendering.

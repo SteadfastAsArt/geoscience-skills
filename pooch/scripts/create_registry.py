@@ -10,6 +10,7 @@ Usage:
 """
 
 import argparse
+import shlex
 import sys
 from pathlib import Path
 
@@ -44,9 +45,11 @@ def create_registry(
 
     # Find all files
     pattern = "**/*" if recursive else "*"
+    output_path = Path(output).resolve() if output else None
     files = [
         f for f in directory.glob(pattern)
         if f.is_file() and not any(f.match(ex) for ex in exclude)
+        and (output_path is None or f.resolve() != output_path)
     ]
 
     if not files:
@@ -59,17 +62,18 @@ def create_registry(
         rel_path = filepath.relative_to(directory)
         try:
             file_hash = pooch.file_hash(str(filepath), alg=algorithm)
-            registry[str(rel_path)] = f"{algorithm}:{file_hash}"
+            registry[rel_path.as_posix()] = f"{algorithm}:{file_hash}"
             print(f"Processed: {rel_path}", file=sys.stderr)
         except Exception as e:
             print(f"Error processing {rel_path}: {e}", file=sys.stderr)
 
     # Output registry
-    lines = [f"{name} {hash_val}" for name, hash_val in registry.items()]
+    # Pooch parses each line with shlex.split, including on Windows.
+    lines = [f"{shlex.quote(name)} {hash_val}" for name, hash_val in registry.items()]
     content = "\n".join(lines) + "\n"
 
     if output:
-        Path(output).write_text(content)
+        Path(output).write_text(content, encoding="utf-8")
         print(f"\nRegistry written to: {output}", file=sys.stderr)
     else:
         print(content)

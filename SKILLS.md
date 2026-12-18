@@ -18,12 +18,12 @@ script coverage gaps and recorded native-task evidence.
 | Seismic / seismology | [segysak](segysak/SKILL.md) | Labelled SEG-Y cubes with xarray and Dask |
 | Seismic / seismology | [disba](disba/SKILL.md) | Rayleigh/Love dispersion and layered velocity models |
 | Well logs | [lasio](lasio/SKILL.md) | LAS curves, headers and depth-aware file processing |
-| Well logs | [welly](welly/SKILL.md) | Well-log QC and curve analysis |
+| Well logs | [welly](welly/SKILL.md) | Multi-well curve QC, despiking and resampling |
 | Well logs | [dlisio](dlisio/SKILL.md) | DLIS/LIS parsing, logical-file and channel identities |
 | Well logs | [striplog](striplog/SKILL.md) | Lithology and stratigraphic intervals |
 | Well logs | [petropy](petropy/SKILL.md) | Configured petrophysical fluid and mineral calculations |
 | Geological modelling | [gempy](gempy/SKILL.md) | Implicit geological surfaces and 3D models |
-| Geological modelling | [loopstructural](loopstructural/SKILL.md) | Structural interpolation, folds and faults |
+| Geological modelling | [loopstructural](loopstructural/SKILL.md) | Structural frames, constrained foliations and fault geometry |
 | Geological modelling | [gemgis](gemgis/SKILL.md) | GIS, DEM and borehole input preparation |
 | Geological modelling | [geolime](geolime/SKILL.md) | Licensed vendor workflow preparation and review; public PyPI is a placeholder |
 | Simulation / inversion | [simpeg](simpeg/SKILL.md) | DC, EM, gravity and magnetic forward/inverse problems |
@@ -35,7 +35,7 @@ script coverage gaps and recorded native-task evidence.
 | Gravity / rock physics | [boule](boule/SKILL.md) | Reference ellipsoids, normal gravity and coordinate geometry |
 | Gravity / rock physics | [bruges](bruges/SKILL.md) | Elastic properties, AVO, wavelets and fluid substitution |
 | Spatial analysis | [verde](verde/SKILL.md) | Spatial interpolation, gridding and validation |
-| Spatial analysis | [geostatspy](geostatspy/SKILL.md) | Variograms, kriging and geostatistical simulation |
+| Spatial analysis | [geostatspy](geostatspy/SKILL.md) | GSLIB-style kriging, declustering, normal scores and SGSIM |
 | Spatial analysis | [scikit-gstat](scikit-gstat/SKILL.md) | Variograms, ordinary kriging with variance and spatial holdout validation |
 | Spatial analysis | [gnnwr](gnnwr/SKILL.md) | Neural geographically weighted regression |
 | Hydrology / surface | [pastas](pastas/SKILL.md) | Groundwater head response models, chronological validation and diagnostics |
@@ -63,7 +63,7 @@ they do not claim all Pastas/GPR/MT/climate branches were executed end to end.
 | Workflow | Task |
 | --- | --- |
 | [seismic-interpretation](workflows/seismic-interpretation/SKILL.md) | Seismic processing, rock physics and seismic-to-well ties |
-| [well-log-evaluation](workflows/well-log-evaluation/SKILL.md) | LAS/DLIS QC, formation properties and lithology |
+| [well-log-evaluation](workflows/well-log-evaluation/SKILL.md) | LAS or mapped DLIS curves to QC, formation properties and lithology |
 | [geological-modelling](workflows/geological-modelling/SKILL.md) | GIS/borehole preparation, implicit modelling and exports |
 | [geophysical-inversion](workflows/geophysical-inversion/SKILL.md) | Survey preparation, forward/inverse modelling and uncertainty |
 | [rock-physics-avo](workflows/rock-physics-avo/SKILL.md) | Elastic logs, fluid substitution, AVO and synthetics |
