@@ -58,6 +58,9 @@ class ManifestSyncTests(unittest.TestCase):
         self.assertEqual(set(marketplace), {"name", "owner", "metadata", "plugins"})
         self.assertEqual(marketplace["owner"], {"name": "Geoscience Skills"})
         self.assertEqual(marketplace["metadata"]["version"], "2.5.0")
+        description = marketplace["metadata"]["description"]
+        self.assertTrue(description.startswith(f"{len(self.skill_paths)} Agent Skills"))
+        self.assertEqual(openclaw["description"], description)
         expected_paths = {"./" + path for path in self.skill_paths}
         actual_paths = set()
         for plugin in marketplace["plugins"]:

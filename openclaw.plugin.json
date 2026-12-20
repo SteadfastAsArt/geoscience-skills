@@ -2,7 +2,7 @@
   "id": "geoscience-skills",
   "name": "Geoscience Skills",
   "version": "2.5.0",
-  "description": "48 geoscience skills for AI coding assistants covering seismic, well logs, geological modelling, geophysical inversion, geostatistics, spatial regression, and related workflows.",
+  "description": "48 Agent Skills for geoscience in Python. Analyze seismic data and well logs, build 3D geological models, run inversions and kriging, and study groundwater and climate records.",
   "skills": [
     "./boule",
     "./bruges",

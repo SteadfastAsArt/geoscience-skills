@@ -55,9 +55,9 @@ def build_manifests(root):
         raise ValueError(f"{root}: no skills discovered")
     plugins.sort(key=lambda plugin: plugin["name"])
     description = (
-        f"{len(plugins)} geoscience skills for AI coding assistants covering "
-        "seismic, well logs, geological modelling, geophysical inversion, "
-        "geostatistics, spatial regression, and related workflows."
+        f"{len(plugins)} Agent Skills for geoscience in Python. Analyze seismic data "
+        "and well logs, build 3D geological models, run inversions and kriging, "
+        "and study groundwater and climate records."
     )
     return {
         MARKETPLACE_PATH: {
