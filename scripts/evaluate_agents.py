@@ -118,19 +118,23 @@ def stage_workspace(task: str, destination: Path, seed: int, root: Path = ROOT,
     else:
         oracle = make_fixture(task, destination / "inputs", seed)
     catalog = []
+    oracle["entrypoints"] = {}
     skill_base = Path("skills") if mode == "explicit-file" else Path(".agents/skills")
     (destination / skill_base).mkdir(parents=True)
     directories = [] if mode == "baseline" else find_skill_dirs(skill_root or root)
     for directory in directories:
-        frontmatter = parse_frontmatter((directory / "SKILL.md").read_text(encoding="utf-8"))
+        source = (directory / "SKILL.md").read_text(encoding="utf-8")
+        frontmatter = parse_frontmatter(source)
         target = destination / skill_base / frontmatter["name"]
         # No symlinks: a repository link must never expose external host paths.
         for path in skill_files(directory):
             output = target / path.relative_to(directory)
             output.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, output)
+        relative = (skill_base / frontmatter["name"] / "SKILL.md").as_posix()
+        oracle["entrypoints"][relative] = source
         catalog.append({"name": frontmatter["name"], "description": frontmatter["description"],
-                        "path": (skill_base / frontmatter["name"] / "SKILL.md").as_posix(),
+                        "path": relative,
                         "sha256": digest(target / "SKILL.md"), "bundle_sha256": bundle_digest(target)})
     if mode == "explicit-file":
         write_json(destination / "skill-catalog.json", catalog)
@@ -317,32 +321,70 @@ def summarize_discovery(response: dict, catalog: list[dict], baseline: bool = Fa
             "skills": [discovered[name] for name in sorted(discovered)]}
 
 
+def match_skill_path(argument: str) -> list[tuple[str, str]]:
+    """Accept an entire staged path, never a matching substring of another path."""
+    match = re.fullmatch(r"(?:/workspace/|\./)?(?:\.agents/)?skills/([a-z0-9-]+)/SKILL\.md", argument)
+    return [(argument.removeprefix("./"), match[1])] if match else []
+
+
 def shell_read_paths(command: str) -> list[tuple[str, str]]:
-    """Recognize direct readers after shell unwrapping; quoted echo text is not a command."""
+    """Only attribute output when one direct reader has one identifiable input."""
     try:
-        wrapped = shlex.split(command)
-        if (len(wrapped) == 3 and Path(wrapped[0]).name in {"bash", "sh", "dash", "zsh"}
-                and wrapped[1] in {"-c", "-lc"}):
-            command = wrapped[2]
-        lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|")
-        lexer.whitespace_split = True
-        segments, current = [], []
-        for token in lexer:
-            if token and all(char in ";&|" for char in token):
-                segments.append(current)
-                current = []
-            else:
-                current.append(token)
-        segments.append(current)
-        return [match for segment in segments
-                if segment and Path(segment[0]).name in {"cat", "head", "tail", "sed"}
-                for argument in segment[1:]
-                for match in re.findall(r"(?<![\w.-])((?:/workspace/)?(?:\.agents/)?skills/([a-z0-9-]+)/SKILL\.md)\b", argument)]
+        tokens = shlex.split(command)
+        if (len(tokens) == 3 and re.fullmatch(r"(?:/(?:usr/)?bin/)?(?:bash|sh|dash|zsh)", tokens[0])
+                and tokens[1] in {"-c", "-lc"}):
+            tokens = shlex.split(tokens[2])
     except ValueError:
         return []
+    if len(tokens) < 2:
+        return []
+    reader = re.sub(r"^/(?:usr/)?bin/", "", tokens[0])
+    options = tokens[1:-1]
+    if options[-1:] == ["--"]:
+        options.pop()
+    if ((reader == "cat" and not options)
+            or (reader in {"head", "tail"} and re.fullmatch(r"(?:-(?:n ?)?\d+)?", " ".join(options)))
+            or (reader == "sed" and len(options) == 2 and options[0] == "-n"
+                and re.fullmatch(r"1(?:,\d+)?p", options[1]))):
+        return match_skill_path(tokens[-1])
+    return []
 
 
-def extract_evidence(agent: str, transcript: str) -> dict:
+def matches_entrypoint(output, path: str, skill: str, entrypoints: dict[str, str] | None, tool: str) -> bool:
+    """Require the top-level name and, for a staged run, the actual file prefix."""
+    if isinstance(output, list) and len(output) == 1 and isinstance(output[0], dict):
+        output = output[0].get("text") if output[0].get("type") == "text" else None
+    if not isinstance(output, str):
+        return False
+    lines = output.splitlines()
+    if not lines:
+        return False
+    # Some Read results include a line-number gutter. A partial range
+    # starting in the body cannot stand in for the top of the file.
+    if tool == "Read" and re.match(r"^\s*1[→\t]", lines[0]):
+        numbered = [re.fullmatch(rf"\s*{i}[→\t](.*)", line) for i, line in enumerate(lines, 1)]
+        if not all(numbered):
+            return False
+        lines = [match[1] for match in numbered]
+        output = "\n".join(lines)
+    if entrypoints is not None:
+        source = entrypoints.get(path.removeprefix("/workspace/"))
+        if source is None or source.splitlines()[:len(lines)] != lines:
+            return False
+    # A head excerpt may end before the closing delimiter. Only accept a
+    # complete name line from that excerpt if it matches a staged prefix.
+    if lines[0] == "---" and "---" not in lines[1:] and entrypoints is not None:
+        return any(re.fullmatch(rf"""name:[ \t]*(["']?){skill}\1[ \t]*""", line) for line in lines[1:])
+    if lines[0].startswith("name:") and len(lines) > 1 and lines[1].startswith("description:"):
+        # Older explicit-file transcripts include the fields without fences.
+        output = "---\n" + output + "\n---"
+    try:
+        return parse_frontmatter(output).get("name") == skill
+    except ValueError:
+        return False
+
+
+def extract_evidence(agent: str, transcript: str, entrypoints: dict[str, str] | None = None) -> dict:
     """Require successful observed tool reads, not the agent's self-report alone."""
     commands, reads, models, pending, read_evidence = [], set(), set(), {}, []
     answered = completed = False
@@ -368,20 +410,16 @@ def extract_evidence(agent: str, transcript: str) -> dict:
         except ValueError:
             pass
         commands.append(record)
-        paths = (re.findall(r"(?<![\w.-])((?:/workspace/)?(?:\.agents/)?skills/([a-z0-9-]+)/SKILL\.md)\b", value)
-                 if tool == "Read" else shell_read_paths(value))
+        paths = match_skill_path(value) if tool == "Read" else shell_read_paths(value)
         rendered = output if isinstance(output, str) else json.dumps(output)
-        recognized = set()
         for skill_path, skill in paths:
-            # A successful command merely mentioning the path is not a file read.
-            if re.search(r"\bname:\s*[\"']?" + re.escape(skill) + r"\b", rendered):
+            if matches_entrypoint(output, skill_path, skill, entrypoints, tool):
                 reads.add(skill)
-                recognized.add(skill)
                 read_evidence.append({"skill": skill, "tool": tool,
                                       "path": skill_path,
                                       "output_sha256": hashlib.sha256(rendered.encode()).hexdigest()})
-        mentioned = set(re.findall(r"skills/([a-z0-9-]+)/SKILL\.md\b", value))
-        if "SKILL.md" in value and (not recognized or mentioned - recognized):
+                return
+        if "SKILL.md" in value:
             unresolved += 1
 
     for line in transcript.splitlines():
@@ -461,7 +499,8 @@ def assess_task(task: str, workspace: Path, oracle: dict, result: dict) -> bool:
     if mode == "baseline":
         result["skill_selection_verified"] = None
         result["baseline_clean"] = (result["native_discovery"]["passed"] and not oracle["catalog"]
-                                    and not result["observed_skill_reads"])
+                                    and not result["observed_skill_reads"]
+                                    and not result.get("unresolved_skill_commands", 0))
         return result["baseline_clean"] and result["numerical_checks"]["passed"]
     evidence_path = workspace / "evidence.json"
     claimed = [] if evidence_path.is_symlink() else read_json(evidence_path).get("selected_skills", [])
@@ -544,7 +583,7 @@ def run_one(agent: str, task: str, cli: Path, args, runtime: dict) -> dict:
                 process.communicate()
         text = stdout_path.read_text(encoding="utf-8", errors="replace")
         errors = stderr_path.read_text(encoding="utf-8", errors="replace")
-        result.update(extract_evidence(agent, text))
+        result.update(extract_evidence(agent, text, oracle["entrypoints"]))
         result["exit_code"] = process.returncode
         accepted = assess_task(task, run_dir / "workspace", oracle, result)
         if not timed_out and process.returncode == 0 and accepted:

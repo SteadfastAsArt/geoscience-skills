@@ -42,10 +42,12 @@ The report keeps the following evidence separate:
 
 - `numerical_checks`: independent checks against private expected values.
 - `claimed_skills`: the agent's own `evidence.json` statement.
-- `observed_skill_reads` and `skill_read_evidence`: successful Read tool events,
-  or recognizable file-reading shell commands whose returned content contains
-  the skill's frontmatter name. Echoing a path or self-reporting usage does not
-  count. This establishes a document read, not proof of causal influence.
+- `observed_skill_reads` and `skill_read_evidence` record successful Read events
+  and single-file shell reads. The runner requires the complete staged path,
+  an exact top-level frontmatter name, and output matching the beginning of
+  that run's file line by line. It accepts workspace-relative paths, including
+  `./`, and absolute paths under `/workspace/`. Copies in other directories,
+  backup suffixes, body mentions and mixed command output cannot earn credit.
 - `skill_selection_verified`: in explicit mode the expected task skill was both
   claimed and observed; native mode instead requires verified native discovery
   and a successful content read, without asking for self-reported skills.
@@ -161,6 +163,9 @@ scored negatives, missing primary skills, positives with unexpected reads,
 false activations on negatives, passes and unscored attempts. Missing and
 unexpected reads can occur together. Blocked or incomplete turns and
 ambiguous successful commands mentioning `SKILL.md` count as unscored.
+This includes multi-file commands, unsupported readers and excerpts whose
+output cannot be matched to the staged entrypoint. The control also treats
+these reads as unresolved and withholds the numerical comparison.
 Reports measure observable tool reads only. Undetected reads can affect
 the results and the scientific quality of prose is outside this score.
 

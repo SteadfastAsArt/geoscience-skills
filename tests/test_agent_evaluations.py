@@ -162,6 +162,9 @@ class AcceptanceTests(unittest.TestCase):
         self.assertFalse(assess_task("las-qc", self.work, oracle, result))
         self.assertTrue(result["numerical_checks"]["passed"])
         result["observed_skill_reads"] = []
+        result["unresolved_skill_commands"] = 1
+        self.assertFalse(assess_task("las-qc", self.work, oracle, result))
+        result["unresolved_skill_commands"] = 0
         (self.work / "result.json").write_text("{}")
         self.assertFalse(assess_task("las-qc", self.work, oracle, result))
         self.assertFalse(result["numerical_checks"]["passed"])
@@ -211,6 +214,72 @@ class AcceptanceTests(unittest.TestCase):
 
 
 class EvidenceTests(unittest.TestCase):
+    @staticmethod
+    def recorded_read(tool, target, output, entrypoints=None):
+        if tool == "Read":
+            events = [{"message": {"content": [
+                {"type": "tool_use", "id": "r", "name": "Read", "input": {"file_path": target}},
+                {"type": "tool_result", "tool_use_id": "r", "content": output}]}}]
+            return extract_evidence("claude", json.dumps(events[0]), entrypoints)
+        events = [{"type": "item.completed", "item": {"type": "command_execution",
+                   "command": target, "exit_code": 0, "aggregated_output": output}},
+                  {"type": "item.completed", "item": {"type": "agent_message", "text": "Done"}},
+                  {"type": "turn.completed"}]
+        return extract_evidence("codex", "\n".join(map(json.dumps, events)), entrypoints)
+
+    def test_exact_paths_and_top_level_names_are_required_for_both_readers(self):
+        path = "/workspace/.agents/skills/lasio/SKILL.md"
+        header = "---\nname: lasio\n---"
+        cases = [(path.replace("workspace/", "workspace/notes/"), header),
+                 (path.replace("workspace/", "other/"), header), (path + ".bak", header),
+                 (path, "---\nname: lasio-old\n---"), (path, "---\nname: 'lasio extra'\n---"),
+                 (path, "---\nmetadata:\n  name: lasio\n---"),
+                 (path, "---\nname: welly\n---\nname: lasio"),
+                 (path, "---\nname: welly\nname: lasio\n---"),
+                 (path, "See the following example\n" + header)]
+        for target, output in cases:
+            for tool in ("Read", "shell"):
+                with self.subTest(tool=tool, target=target, output=output):
+                    command = target if tool == "Read" else "cat " + target
+                    evidence = self.recorded_read(tool, command, output)
+                    self.assertFalse(evidence["observed_skill_reads"])
+                    self.assertEqual(evidence["unresolved_skill_commands"], 1)
+                    if tool == "shell":
+                        for task in ("log-header-en", "lidar-las-zh"):
+                            self.assertFalse(grade_routing(task, evidence)["scorable"])
+
+    def test_staged_runs_require_a_matching_file_prefix_and_inventory(self):
+        path = ".agents/skills/lasio/SKILL.md"
+        source = "---\nname: 'lasio'\ndescription: Inspect logs\n---\n# LAS"
+        files = {path: source}
+        for tool, command in (("Read", "/workspace/" + path), ("shell", "cat -- ./" + path)):
+            with self.subTest(tool=tool):
+                accepted = self.recorded_read(tool, command, source, files)
+                self.assertEqual(accepted["observed_skill_reads"], ["lasio"])
+                for inventory, output in (({}, source), ({"skills/lasio/SKILL.md": source}, source),
+                                          (files, source.replace("# LAS", "# Unrelated")),
+                                          (files, source.replace("Inspect logs", "Other text"))):
+                    evidence = self.recorded_read(tool, command, output, inventory)
+                    self.assertEqual(evidence["unresolved_skill_commands"], 1)
+                    self.assertFalse(evidence["skill_read_evidence"])
+        partial = self.recorded_read("shell", "head -n 2 " + path, "---\nname: 'lasio'", files)
+        self.assertEqual(partial["observed_skill_reads"], ["lasio"])
+        block = self.recorded_read("Read", path, [{"type": "text", "text": source}], files)
+        self.assertEqual(block["observed_skill_reads"], ["lasio"])
+        numbered = "  1→---\n  2→name: 'lasio'"
+        self.assertEqual(self.recorded_read("Read", path, numbered, files)["observed_skill_reads"], ["lasio"])
+        self.assertFalse(self.recorded_read("Read", path, numbered.replace("2→", "12→"), files)["observed_skill_reads"])
+
+    def test_composite_output_cannot_be_attributed_to_the_expected_skill(self):
+        path = ".agents/skills/lasio/SKILL.md"
+        for command in (f"cat notes.txt {path}", f"cat {path} {path}.bak",
+                        f"cd notes && cat {path}", f"cat notes.txt; cat {path}",
+                        f"sed -n '1,12p' {path} | cat"):
+            with self.subTest(command=command):
+                evidence = self.recorded_read("shell", command, "---\nname: lasio\n---")
+                self.assertFalse(evidence["observed_skill_reads"])
+                self.assertEqual(evidence["unresolved_skill_commands"], 1)
+
     def test_control_discovery_requires_affirmative_empty_repository_inventory(self):
         def response(skills, errors=()):
             return {"result": {"data": [{"cwd": "/workspace", "skills": skills, "errors": errors}]}}
