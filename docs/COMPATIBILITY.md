@@ -1,7 +1,9 @@
 # Coding Agent Compatibility
 
-Vendor documentation reviewed: **2026-09-11**.
-Project verification recorded: **2026-09-14**.
+The latest local installer check ran on **2026-12-20**. See
+[verification scope](#verification-scope) for CLI versions and results.
+The [platform assessment](PLATFORM_ADAPTER_ASSESSMENT.md) records the
+separate September runtime review.
 
 Geoscience Skills uses the open Agent Skills format so the same scientific
 instructions can be installed in multiple coding agents. The portable collection
@@ -30,6 +32,9 @@ npx skills add SteadfastAsArt/geoscience-skills --full-depth \
 
 # Inspect installed skills.
 npx skills list
+
+# Update installed skills when you are ready to change versions.
+npx skills update
 ```
 
 Keep `--full-depth`: this repository retains domain directories at its root and
@@ -38,10 +43,25 @@ installed by replacing `SteadfastAsArt/geoscience-skills` with its local path.
 
 Installation is project-scoped by default. Add `--global` for user scope or
 `--copy` for independent copies. The installer manages each agent's destination;
-use its current [supported-agent list](https://github.com/vercel-labs/skills#supported-agents)
+use its current [supported-agent list](https://github.com/vercel-labs/skills/blob/main/docs/agents.md)
 instead of maintaining a separate path mapping. Install the domain skills named
 by a workflow as well: selecting a workflow does not install its related skills
 or Python packages automatically.
+
+### From a local checkout
+
+From your project directory, clone the repository into a sibling folder
+and install from that checkout.
+
+```bash
+git clone https://github.com/SteadfastAsArt/geoscience-skills.git ../geoscience-skills
+npx skills add ../geoscience-skills --full-depth --agent codex
+```
+
+For a manual install, copy each selected directory with its `SKILL.md`,
+`references/` and `scripts/` into the agent's skills directory. Place
+`workflows/<name>/` there as `<name>/` alongside the domain skills. Leave
+repository configuration, hooks and role guides in the checkout.
 
 ## Agent matrix
 
@@ -127,12 +147,19 @@ Compatibility evidence has three distinct levels:
 | Installer smoke test | A specified version of the upstream CLI discovers and installs the expected files for selected targets. | That the target application starts, activates the skill, or executes scientific code. |
 | Agent task evaluation | A named agent/version runs a recorded task and produces checked results. | Equivalent behavior in other agents, versions, models, or execution environments. |
 
-On **2026-09-14**, local installation checks passed with **skills CLI 1.5.26**
-for all nine named installer targets. Each target received all **48 skills**,
-with the expected project directory, upstream inventory and byte-for-byte
-preservation of bundled resources. This uses disposable projects and does not
-require the target application to be installed. The upstream CLI remains
-responsible for installation; this repository checks the result.
+On **2026-12-20**, local Windows installation checks passed with **skills CLI
+1.5.26** (the CI pin) and **1.11.0**. Each of the nine named targets received
+all 48 skills in the expected project directory. The check compared the CLI
+inventory and the contents of the installed files byte for byte. It used
+disposable projects and `--copy` without starting the target applications.
+
+To reproduce this check, run both commands from the checkout with Node.js,
+npm, Python and PyYAML available.
+
+```bash
+python scripts/check_installation.py
+python scripts/check_installation.py --cli-version 1.11.0
+```
 
 The 48-skill collection passes portable validation. The lightweight regression
 suite covers manifests, installation integrity, dependency reporting and the
@@ -158,9 +185,9 @@ native logs after its first assessment missed double-quoted shell reads; those
 initial assessments are retained. No extra model run was needed to recover the
 already-recorded successful read evidence.
 
-Claude runtime testing is excluded from this round by user request. OpenClaw's
-CLI is present but lacks the inspected provider/runtime configuration; the
-other assessed client CLIs were unavailable. The
+The September runtime assessment excluded Claude. OpenClaw's CLI lacked
+the required provider configuration and the other assessed clients were
+unavailable. The
 [dated availability record and adapter assessment](PLATFORM_ADAPTER_ASSESSMENT.md)
 state the checks and limits. No additional adapter was justified beyond the
 existing optional manifests: shared native installation already preserves the

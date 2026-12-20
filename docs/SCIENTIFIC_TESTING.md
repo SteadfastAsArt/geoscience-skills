@@ -13,7 +13,15 @@ does not execute tests or establish that mapped tests passed.
 
 ## Helper and workflow regression checks
 
-Four local environments ran 169 checks without skips. The core environment
+On 2026-12-20, two isolated Python 3.12 environments on Ubuntu under WSL
+passed **62 checks without skips**. The five `models` suites ran 40 checks,
+including both Python blocks in the GemPy skill. The three `helpers`
+suites ran 22, including GeostatsPy and PyLops. See the [reproduction
+commands](#reproduce-core-modelling-and-helper-checks) and
+[scientific CI history](https://github.com/SteadfastAsArt/geoscience-skills/actions/workflows/test-science.yml)
+for results by revision.
+
+An earlier four-environment run covered 169 checks without skips. The core environment
 ran 96 (including three fixture readbacks) and the domain audit ran 28 on
 Windows. The models environment ran 38 and the numerical helpers ran seven
 in Ubuntu under WSL. The remaining environments were outside this run.
@@ -31,6 +39,19 @@ The DLIS audit follows a selected depth-indexed frame through the actual
 well-log QC example. The structural audit checks an unfaulted interpolation.
 Modelling an observed fault or fold requires separate input constraints.
 
+### CSV and Markdown regressions
+
+The [model helper suite](../tests/science/test_model_helpers.py) reopens a
+synthetic GemPy model and compares all rows of the nine CSV sections against
+the original grid centres and lithology. The grid is dense and axis-aligned.
+
+The `helpers` environment runs two more suites against the Python blocks
+in the skill source files. [GeostatsPy](../tests/science/test_geostatspy_examples.py)
+checks the transform table, ties, interpolation, tails and missing cells in
+small kriging and simulation cases. [PyLops](../tests/science/test_pylops_examples.py)
+checks CPU examples using the pinned solver APIs. See the
+[coverage matrix](VALIDATION_MATRIX.md) for the exact scope.
+
 ## Isolated environments
 
 Use a fresh path for each environment. Do not install this catalog into a user's
@@ -40,7 +61,7 @@ global Python environment, or combine all requirements into one lockfile.
 | --- | --- | --- | --- |
 | Core | 3.12 | [requirements-core.txt](../tests/science/requirements-core.txt) | I/O, seismic, well logs, Bruges/disba, field well/waveform, evaluation-fixture readback, core helper CLIs |
 | Models | 3.12 | [requirements-models.txt](../tests/science/requirements-models.txt) | GemPy/SimPEG/pyGIMLi examples, GNSS, field ERT, modelling helpers |
-| Helpers | 3.12 | [requirements-helpers.txt](../tests/science/requirements-helpers.txt) | Seven numerical scripts. Install a C compiler for Devito. |
+| Helpers | 3.12 | [requirements-helpers.txt](../tests/science/requirements-helpers.txt) | Seven numerical scripts plus GeostatsPy and PyLops examples. Install a C compiler for Devito. |
 | Domain audits | 3.11 | [requirements-audits.txt](../tests/science/requirements-audits.txt) | DLIS, GIS/DEM, LoopStructural |
 | PetroPy | 3.11 | [requirements-audits-petropy.txt](../tests/science/requirements-audits-petropy.txt) | Configured fluid and multimineral examples with compatible lasio |
 | New collection | 3.12 | [requirements-collection.txt](../tests/science/requirements-collection.txt) | FloPy/MODFLOW, discretize, SEGY-SAK, Pyleoclim, Boule, Ensaio and legacy RockHound parser |
@@ -65,9 +86,9 @@ existing scientific interpreter using the environment IDs in
 
 ```bash
 python3 scripts/check_coverage.py --check
-python3 scripts/run_science.py --environment core \
-  --python /tmp/geoscience-core-tests/bin/python \
-  --report /tmp/geoscience-core-run.json
+python3 scripts/run_science.py --environment models \
+  --python /tmp/geoscience-model-tests/bin/python \
+  --report /tmp/geoscience-model-run.json
 ```
 
 The runner checks the declared Python major/minor and runs each registered suite
@@ -89,14 +110,17 @@ python3 scripts/run_science.py --environment geostatistics \
   --report /tmp/geoscience-geostatistics-run.json
 ```
 
-The geostatistics CI job uses this runner and uploads its JSON evidence. Existing
-scientific jobs retain their separate suite commands below. The lightweight CI
-job checks the inventory and generated matrix for drift.
+The geostatistics and helpers jobs use the runner. The geostatistics job
+also uploads its JSON report. The lightweight CI job checks the inventory
+and generated matrix for drift.
 
-## Reproduce core and modelling checks
+## Reproduce core, modelling and helper checks
 
-Run from the repository root. Use fresh paths if these already exist. Set
-`MPLCONFIGDIR` to a temporary directory to avoid loading user-specific styles.
+Run from the repository root on Linux. Use fresh paths and a maintainer
+Python with PyYAML. The core screenshot test needs a working OpenGL display.
+On headless Ubuntu, install `xvfb`, `xauth` and `libgl1-mesa-dri` as in the
+[CI workflow](../.github/workflows/test-science.yml). Devito needs a C compiler
+in the helpers environment.
 
 ```bash
 export MPLBACKEND=Agg
@@ -107,20 +131,19 @@ export OMP_NUM_THREADS=1
 
 python3.12 -m venv /tmp/geoscience-core-tests
 /tmp/geoscience-core-tests/bin/python -m pip install -r tests/science/requirements-core.txt
-/tmp/geoscience-core-tests/bin/python tests/science/test_io_scripts.py -v
-/tmp/geoscience-core-tests/bin/python tests/science/test_seismic_examples.py -v
-/tmp/geoscience-core-tests/bin/python tests/science/test_well_log_examples.py -v
-/tmp/geoscience-core-tests/bin/python tests/science/test_domain_examples.py -v
-/tmp/geoscience-core-tests/bin/python tests/science/test_field_well_logs.py -v
-/tmp/geoscience-core-tests/bin/python tests/science/test_field_seismic_waveform.py -v
-/tmp/geoscience-core-tests/bin/python evals/tests/test_fixture_readback.py -v
+LIBGL_ALWAYS_SOFTWARE=1 VTK_DEFAULT_OPENGL_WINDOW=vtkXOpenGLRenderWindow \
+  xvfb-run -a python3 scripts/run_science.py --environment core \
+  --python /tmp/geoscience-core-tests/bin/python
 
 python3.12 -m venv /tmp/geoscience-model-tests
 /tmp/geoscience-model-tests/bin/python -m pip install -r tests/science/requirements-models.txt
-/tmp/geoscience-model-tests/bin/python tests/science/test_model_examples.py -v
-/tmp/geoscience-model-tests/bin/python tests/science/test_field_data.py -v
-/tmp/geoscience-model-tests/bin/python tests/science/test_field_ert_survey.py -v
-/tmp/geoscience-model-tests/bin/python tests/science/test_near_surface_workflow_ert.py -v
+python3 scripts/run_science.py --environment models \
+  --python /tmp/geoscience-model-tests/bin/python
+
+python3.12 -m venv /tmp/geoscience-helper-tests
+/tmp/geoscience-helper-tests/bin/python -m pip install -r tests/science/requirements-helpers.txt
+python3 scripts/run_science.py --environment helpers \
+  --python /tmp/geoscience-helper-tests/bin/python
 ```
 
 For the domain audits, create separate Python 3.11 environments and run the
@@ -189,6 +212,10 @@ fixture licenses, source hashes, scientific assumptions and recorded results.
 
 ## Numerical and field evidence
 
+The registry lists 27 suites across 12 environments. The table counts test
+methods in the current source tree. Check the workflow run for a particular
+commit to see which tests passed.
+
 | Suite | Tests | Main checks |
 | --- | ---: | --- |
 | `test_io_scripts.py` | 18 | LAS nulls/units/depths and SEG-Y geometry, absolute sample time and file readback |
@@ -202,7 +229,12 @@ fixture licenses, source hashes, scientific assumptions and recorded results.
 | `test_field_ert_survey.py` | 7 | Real signed measurements, uncertainty/holdout, rejected simple model and independent synthetic recovery |
 | `test_collection_examples.py` | 13 | New library examples, analytic MODFLOW flow and explicit dataset-cache contracts |
 | `test_pygmt_examples.py` | 2 | Actual GMT export and coordinate-aware grid sampling |
-| Domain-audit suites | 31 | Real DLIS (9), GIS/DEM (10), structural interpolation (6) and configured PetroPy (6); see [audit results](DOMAIN_AUDITS.md) |
+| Domain-audit suites | 34 | DLIS (11), GIS/DEM (10), structural interpolation (7) and configured PetroPy (6). See [original audit results](DOMAIN_AUDITS.md). |
+| `test_core_helpers.py` | 12 | Local data conversion, offline responses, output readback and PyVista rendering |
+| `test_model_helpers.py` | 7 | GemPy input, contact and CSV/VTK checks, survey physics, ERT mesh and gridded output |
+| `test_numerical_helpers.py` | 7 | Numerical scripts with known solutions and physical constraints |
+| `test_geostatspy_examples.py` | 6 | Score transforms, kriging masks, tail bounds and simulation axes |
+| `test_pylops_examples.py` | 9 | Operator and solver examples, adjoints, recovery and residuals |
 | `test_hydro_workflow.py` | 13 | Published groundwater hindcast, unit conversion, training isolation, stress gaps and saved model/CLI outputs |
 | `test_climate_workflow.py` | 14 | NOAA TMAX, independent calendar/area aggregation, spatial holdout leakage checks and NetCDF readback |
 | `test_near_surface_workflow_gpr.py` | 9 | Field SEG-Y/GPRPy processing, independent raw MALA and documented time/depth scenarios |
@@ -210,6 +242,8 @@ fixture licenses, source hashes, scientific assumptions and recorded results.
 | `test_near_surface_workflow_mt.py` | 8 | Field-derived EDI, independent impedance/rotation formulas, missingness, plots and CSV/EDI readback |
 | `test_scikit_gstat_examples.py` | 12 | Named Matérn/stable nugget parameters, independent kriging linear system, training-only holdout, missing support, plot/JSON/CSV readback |
 | `evals/tests/test_fixture_readback.py` | 3 | Independent agent fixtures read with actual LAS/SEG-Y libraries; no model invocation |
+
+## Earlier runs
 
 The 2026-09-14 Python 3.12 runs passed **81 core, 25 modelling/field, 13 collection
 and 2 GMT scientific tests**, plus **3 evaluation-fixture readback tests**, without
@@ -237,13 +271,10 @@ Matérn/stable tests distinguish smoothness/shape from a nonzero nugget and insp
 plotted values as well as exported files. This fixes incorrect tuple-return,
 scikit-learn cross-validation and positional-parameter examples.
 
-The full lightweight suite now has **74 passing tests**, including coverage
-inventory and runner failure-path checks. The inventory at that point contained **293 tests**.
-216 scientific across eleven environments, 3 fixture readbacks and 74 lightweight
-checks. This local follow-up reran the 12 geostatistics and 74 lightweight tests;
-it does not replace the historical results with a claim that all eleven
-scientific environments or native agent tasks were rerun. The new CI job's
-remote result must be read from the workflow history for the revision concerned.
+The October run also passed 74 lightweight tests, including the coverage
+inventory and runner failure paths. That revision contained 293 tests in
+total (216 scientific, 3 fixture readbacks and 74 lightweight). Only the
+geostatistics and lightweight suites were rerun locally in October.
 
 ## Scope of the evidence
 

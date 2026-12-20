@@ -1,19 +1,32 @@
 # Roadmap
 
-Updated **2026-10-25**. The original portability work was merged in
-[PR #3](https://github.com/SteadfastAsArt/geoscience-skills/pull/3).
-The subsequent P1–P3 delivery was merged in
-[PR #5](https://github.com/SteadfastAsArt/geoscience-skills/pull/5) on 2026-09-15
-after all nine CI checks passed.
-The [verification summary](../README.md#verification-results) and reports below
-record the subsequent P1–P3 work and its validation boundaries.
+Updated **2026-12-20**. See the [skill catalog](../SKILLS.md) for available
+tasks and the [verification summary](../README.md#verification-results) for
+the evidence behind them.
 
-## Workflow and helper follow-up
+## Next steps
 
-- Added frame-aware DLIS mapping and an explicit optional LoopStructural branch.
-- Added numerical, core and modelling tests for all 23 previously unmapped scripts.
-- Added English and Chinese [routing cases and paired controls](AGENT_EVALUATIONS.md#bilingual-routing-and-numerical-controls).
-  Live model comparisons and independent replay of generated solutions remain open.
+- Run the [22 English and Chinese routing prompts](AGENT_EVALUATIONS.md#bilingual-routing-and-numerical-controls)
+  and compare matched numerical tasks with and without skills.
+- Replay agent-generated code independently and compare the reproduced outputs.
+- Add dedicated GNNWR execution tests and audit more Python examples in skill
+  guides and references. The [validation matrix](VALIDATION_MATRIX.md) records
+  current coverage and limitations.
+
+## December updates
+
+- Corrected GemPy CSV cell coordinates and added readback checks for all nine
+  sections. The domain quick start now runs against the same GemPy version as
+  the geological modelling workflow.
+- Updated GeostatsPy score transforms, missing data handling and simulation
+  axes, and PyLops operator and solver examples. Both sets of Markdown examples
+  run in the [helpers environment](SCIENTIFIC_TESTING.md#csv-and-markdown-regressions).
+- Tightened agent evaluation so backup paths, similar skill names and mixed
+  command output cannot earn read credit. Ambiguous reads prevent scoring
+  a clean control.
+- Added frame-aware DLIS mapping and an optional LoopStructural branch.
+  All 39 bundled scripts now have declared execution tests, including
+  the 23 previously missing from the inventory.
 
 ## October quality follow-up
 
@@ -21,21 +34,17 @@ record the subsequent P1–P3 work and its validation boundaries.
   validation, Matérn/stable nugget interpretation and diagnostic plotting.
   Twelve new scientific checks passed in an isolated Python 3.12 environment.
 - Added a [per-skill validation matrix](VALIDATION_MATRIX.md) covering all 48
-  skills and 39 scripts. Sixteen scripts have declared execution tests; the
-  other 23 retain explicit gaps instead of inheriting unrelated library checks.
+  skills and 39 scripts. In October, 16 scripts had declared execution tests.
+  The other 23 were added in December.
 - Added an inventory gate and a scientific runner with separate suite processes,
   actual dependency records and failure on missing imports or skipped tests.
   The new geostatistics CI job uses the runner and preserves its JSON report.
 
-This addresses the confirmed SciKit-GStat defects and makes coverage auditable.
-The follow-up above adds test coverage and comparison protocols. The three historical native
-tasks do not establish those additional claims. Release artifacts and broader
-contributor onboarding remain separate follow-up work.
-
 ## P1–P3 delivery
 
-The prior portability PR was merged before this work. The current delivery
-tracks each requested priority against concrete evidence.
+The original portability work landed in [PR #3](https://github.com/SteadfastAsArt/geoscience-skills/pull/3),
+followed by [PR #5](https://github.com/SteadfastAsArt/geoscience-skills/pull/5)
+and the [workflow validation follow-up](https://github.com/SteadfastAsArt/geoscience-skills/pull/6).
 
 | Priority | Work delivered | Evidence and scope |
 | --- | --- | --- |
