@@ -3,6 +3,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,18 @@ SPEC = importlib.util.spec_from_file_location("validate_skills", VALIDATOR_PATH)
 validator = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = validator
 SPEC.loader.exec_module(validator)
+
+
+class CatalogTests(unittest.TestCase):
+    def test_catalog_links_each_discovered_skill_by_name(self):
+        root = VALIDATOR_PATH.parents[1]
+        catalog = (root / "SKILLS.md").read_text(encoding="utf-8")
+        links = re.findall(r"\[([^\]]+)\]\(([^)]+/SKILL\.md)\)", catalog)
+        expected = [
+            (directory.name, (directory / "SKILL.md").relative_to(root).as_posix())
+            for directory in validator.find_skill_dirs(root)
+        ]
+        self.assertCountEqual(links, expected)
 
 
 class ValidatorTests(unittest.TestCase):
