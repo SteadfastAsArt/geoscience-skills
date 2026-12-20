@@ -2,7 +2,7 @@
 
 ## Table of Contents
 - [Overview](#overview)
-- [Direct Solvers](#direct-solvers)
+- [Least Squares](#least-squares)
 - [Iterative Solvers](#iterative-solvers)
 - [Sparsity-Promoting Solvers](#sparsity-promoting-solvers)
 - [Regularized Inversion](#regularized-inversion)
@@ -11,55 +11,62 @@
 
 ## Overview
 
-PyLops provides solvers for the inverse problem: given `y = Ax + n`, find `x`.
+Run these blocks in order with PyLops 2.9.0. They share a small, noiseless
+diagonal problem with three nonzero model samples and unit spacing.
 
 ```python
+import numpy as np
 import pylops
-from pylops.optimization import leastsquares, solver, sparsity
+from pylops.optimization import basic, leastsquares, sparsity
+
+n = 16
+diagonal = np.linspace(1., 2., n)
+A = pylops.Diagonal(diagonal)
+truth = np.zeros(n)
+truth[[3, 8, 12]] = [1., -0.5, 0.25]
+y = A @ truth
+Reg = pylops.SecondDerivative(n)
 ```
 
-## Direct Solvers
+## Least Squares
 
 ### Normal Equations Inversion
 
-Best for small, well-conditioned problems.
+The default SciPy engine uses iterative CG on the normal equations.
+Use this for well-conditioned problems. Forming the normal equations
+squares the condition number of a full-column-rank operator.
 
 ```python
-# Basic usage: solve (A^H A) x = A^H y
-x = leastsquares.NormalEquationsInversion(A, None, y)
+# Solve (A^H A) x = A^H y
+x_normal, info = leastsquares.normal_equations_inversion(A, y, [])
 
 # With regularization
-x = leastsquares.NormalEquationsInversion(
-    A,
-    Regs=[pylops.SecondDerivative(n)],  # Regularization operators
-    y=y,
-    epsNRs=[0.1],  # Regularization weights
-    returninfo=False
+x_normal_reg, info_reg = leastsquares.normal_equations_inversion(
+    A, y, [Reg], epsRs=[0.1], maxiter=100, rtol=1e-10
 )
 ```
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `Op` | LinearOperator | Forward operator |
-| `Regs` | list or None | Regularization operators |
-| `data` | ndarray | Observed data y |
-| `epsNRs` | list | Regularization weights |
+| `y` | ndarray | Observed data |
+| `Regs` | list | Regularization operators, empty for unregularized solves |
+| `epsRs` | list | One scale per operator in `Regs` |
 | `Weight` | LinearOperator | Data weighting |
 | `NRegs` | list | Normal equations regularizers |
-| `returninfo` | bool | Return solver info |
+| `epsNRs` | list | Scales for `NRegs` |
+
+SciPy CG returns `info == 0` on convergence.
 
 ### Regularized Inversion
 
-General regularized least squares solver.
+The default SciPy engine uses LSQR on an augmented system. Each `epsRs`
+entry scales a row block, giving its square as the penalty coefficient.
 
 ```python
-# Solve: min ||Ax - y||^2 + sum(eps_i * ||R_i x||^2)
-x = leastsquares.RegularizedInversion(
-    Op=A,
-    Regs=[pylops.SecondDerivative(n)],
-    data=y,
-    epsRs=[0.1],
-    **kwargs_solver
+# Minimize ||Ax - y||^2 + 0.1^2 ||Reg x||^2
+x_reg, stop_reg, itn_reg, r1_reg, r2_reg = leastsquares.regularized_inversion(
+    A, y, [Reg], epsRs=[0.1], iter_lim=100, atol=1e-10, btol=1e-10
 )
 ```
 
@@ -67,60 +74,61 @@ x = leastsquares.RegularizedInversion(
 |-----------|------|-------------|
 | `Op` | LinearOperator | Forward operator |
 | `Regs` | list | Regularization operators |
-| `data` | ndarray | Observed data |
+| `y` | ndarray | Observed data |
 | `epsRs` | list | Regularization weights |
 | `x0` | ndarray | Initial guess |
 | `**kwargs_solver` | dict | Passed to underlying solver |
 
 ## Iterative Solvers
 
-Located in `pylops.optimization.solver`.
+These PyLops solvers live in `pylops.optimization.basic`. Use `niter`
+here and `iter_lim` for SciPy LSQR.
 
 ### LSQR
 
 Iterative least squares for large, sparse problems.
 
 ```python
-x, istop, itn, r1norm, r2norm, anorm, acond, arnorm, xnorm, var = \
-    solver.lsqr(A, y, damp=0.0, iter_lim=100, show=False)
+(x_lsqr, istop, itn, r1norm, r2norm, anorm, acond,
+ arnorm, xnorm, var, cost_lsqr) = basic.lsqr(A, y, damp=0.0, niter=100)
 ```
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `A` | LinearOperator | Forward operator |
-| `b` | ndarray | Right-hand side |
+| `Op` | LinearOperator | Forward operator |
+| `y` | ndarray | Right-hand side |
 | `damp` | float | Damping factor (Tikhonov) |
-| `iter_lim` | int | Maximum iterations |
+| `niter` | int | Maximum iterations |
 | `atol`, `btol` | float | Convergence tolerances |
 | `show` | bool | Print progress |
 
-Returns tuple: `(x, istop, itn, r1norm, r2norm, anorm, acond, arnorm, xnorm, var)`
+The eleventh item records the cost history.
 
 ### CGLS
 
 Conjugate gradient for least squares.
 
 ```python
-x, niter, cost = solver.cgls(A, y, x0=None, niter=100, tol=1e-6, show=False)
+x_cgls, stop_cgls, itn_cgls, r1_cgls, r2_cgls, cost_cgls = basic.cgls(
+    A, y, niter=100, tol=1e-10
+)
 ```
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `A` | LinearOperator | Forward operator |
-| `b` | ndarray | Right-hand side |
+| `Op` | LinearOperator | Forward operator |
+| `y` | ndarray | Right-hand side |
 | `x0` | ndarray | Initial guess |
 | `niter` | int | Maximum iterations |
 | `tol` | float | Convergence tolerance |
 | `show` | bool | Print progress |
-
-Returns: `(x, niter, cost_history)`
 
 ### CG (Conjugate Gradient)
 
 For symmetric positive definite systems.
 
 ```python
-x, niter = solver.cg(A, y, x0=None, niter=100, tol=1e-6, show=False)
+x_cg, itn_cg, cost_cg = basic.cg(A, y, niter=100, tol=1e-10)
 ```
 
 ## Sparsity-Promoting Solvers
@@ -132,13 +140,9 @@ Located in `pylops.optimization.sparsity`.
 L1 minimization: `min ||Ax - y||^2 + eps * ||x||_1`
 
 ```python
-x, niter, cost = sparsity.ista(
-    A, y,
-    niter=100,
-    eps=0.1,        # L1 regularization weight
-    tol=1e-6,
-    returninfo=True,
-    show=False
+alpha = 1 / np.max(diagonal**2)
+x_ista, itn_ista, cost_ista = sparsity.ista(
+    A, y, niter=100, eps=0.1, alpha=alpha, tol=1e-10
 )
 ```
 
@@ -147,13 +151,8 @@ x, niter, cost = sparsity.ista(
 Accelerated version of ISTA with momentum.
 
 ```python
-x, niter, cost = sparsity.fista(
-    A, y,
-    niter=100,
-    eps=0.1,
-    tol=1e-6,
-    returninfo=True,
-    show=False
+x_fista, itn_fista, cost_fista = sparsity.fista(
+    A, y, niter=100, eps=0.1, alpha=alpha, tol=1e-10
 )
 ```
 
@@ -162,12 +161,12 @@ x, niter, cost = sparsity.fista(
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `Op` | LinearOperator | Forward operator |
-| `data` | ndarray | Observed data |
+| `y` | ndarray | Observed data |
 | `niter` | int | Maximum iterations |
 | `eps` | float | L1 regularization weight |
 | `tol` | float | Convergence tolerance |
 | `alpha` | float | Step size (auto-computed if None) |
-| `eigsiter` | int | Iterations for eigenvalue estimation |
+| `eigsdict` | dict | Options for eigenvalue estimation |
 | `threshkind` | str | 'soft' or 'hard' thresholding |
 | `show` | bool | Print progress |
 
@@ -176,7 +175,7 @@ x, niter, cost = sparsity.fista(
 Greedy sparse recovery.
 
 ```python
-x, niter = sparsity.omp(
+x_omp, itn_omp, cost_omp = sparsity.omp(
     A, y,
     niter_outer=10,  # Max non-zero coefficients
     niter_inner=100,
@@ -190,10 +189,9 @@ x, niter = sparsity.omp(
 For total variation regularization.
 
 ```python
-x, niter = sparsity.splitbregman(
-    Op=A,                    # Forward operator
-    RegsL1=[G],              # L1-regularized operators (e.g., gradient)
-    data=y,
+G = pylops.FirstDerivative(n, kind="forward")
+x_tv, itn_tv, cost_tv = sparsity.splitbregman(
+    A, y, [G],
     niter_inner=5,
     niter_outer=10,
     mu=1.0,                  # Data fidelity weight
@@ -207,7 +205,7 @@ x, niter = sparsity.splitbregman(
 |-----------|------|-------------|
 | `Op` | LinearOperator | Forward operator (e.g., Identity for denoising) |
 | `RegsL1` | list | Operators for L1 penalty (e.g., Gradient for TV) |
-| `data` | ndarray | Observed data |
+| `y` | ndarray | Observed data |
 | `niter_inner` | int | Inner iterations |
 | `niter_outer` | int | Outer (Bregman) iterations |
 | `mu` | float | Data fidelity weight |
@@ -215,25 +213,28 @@ x, niter = sparsity.splitbregman(
 
 ## Regularized Inversion
 
-### Preconditioned CG
+### Right-preconditioned least squares
+
+The solver fits `A @ P @ z` to the data and returns the model `P @ z`.
+For this diagonal example the preconditioner is exact.
 
 ```python
-x = leastsquares.PreconditionedInversion(
-    Op=A,
-    P=preconditioner,
-    data=y,
-    **kwargs_solver
+P = pylops.Diagonal(1. / diagonal)
+x_pre, stop_pre, itn_pre, *_ = leastsquares.preconditioned_inversion(
+    A, y, P, iter_lim=100
 )
 ```
 
-### Bayesian Inversion
+### Gaussian maximum a posteriori estimate
+
+Assume independent Gaussian data errors and an independent zero-mean
+Gaussian model prior with constant standard deviations. The ratio below
+scales the identity penalty. This returns a point estimate only.
 
 ```python
-x_map, C_post = leastsquares.BayesianInversion(
-    Op=A,
-    y=y,
-    Cm=prior_covariance,
-    Cd=noise_covariance
+sigma_data, sigma_prior = 0.1, 0.5
+x_map, *_ = leastsquares.regularized_inversion(
+    A, y, [pylops.Identity(n)], epsRs=[sigma_data / sigma_prior]
 )
 ```
 
@@ -241,31 +242,18 @@ x_map, C_post = leastsquares.BayesianInversion(
 
 | Problem Type | Recommended Solver | When to Use |
 |--------------|-------------------|-------------|
-| Small, dense | `NormalEquationsInversion` | N < 10,000, well-conditioned |
-| Large, sparse | `lsqr` | N > 10,000, general case |
-| Symmetric | `cgls` or `cg` | A^H A is symmetric |
+| Normal equations | `normal_equations_inversion` | Well-conditioned problem |
+| Rectangular least squares | `lsqr` or `cgls` | Forward and adjoint available |
+| Hermitian positive definite | `cg` | Solve the square system directly |
 | Sparse solution | `ista`/`fista` | Want L1 regularization |
 | Very sparse | `omp` | Known sparsity level |
 | TV denoising | `splitbregman` | Preserve edges in images |
-| Ill-conditioned | `RegularizedInversion` | Need explicit regularization |
+| Ill-conditioned | `regularized_inversion` | Need explicit regularization |
 
 ### Problem Size Guidelines
 
-```python
-n = A.shape[1]
-
-if n < 5000:
-    # Direct solve is fast enough
-    x = leastsquares.NormalEquationsInversion(A, None, y)
-elif n < 100000:
-    # Iterative solver
-    x = solver.lsqr(A, y, iter_lim=200)[0]
-else:
-    # Large-scale: use GPU + iterative
-    import cupy as cp
-    y_gpu = cp.asarray(y)
-    x_gpu = solver.lsqr(A, y_gpu, iter_lim=500)[0]
-```
+Estimate memory use and time a forward and adjoint application before
+choosing an iteration budget. Check convergence on representative data.
 
 ## Advanced Options
 
@@ -277,34 +265,30 @@ costs = []
 def callback(x):
     costs.append(np.linalg.norm(A @ x - y))
 
-x = solver.lsqr(A, y, iter_lim=100, callback=callback)[0]
+x_monitored = basic.lsqr(A, y, niter=100, callback=callback)[0]
 ```
 
 ### Warm Starting
 
 ```python
 # Use previous solution as initial guess
-x0 = previous_solution
-x = solver.cgls(A, y, x0=x0, niter=50)[0]
+x0 = 0.9 * x_lsqr
+x_warm = basic.cgls(A, y, x0=x0, niter=50, tol=1e-10)[0]
 ```
 
 ### Custom Stopping Criteria
 
 ```python
 # Stop when residual norm is small enough
-x, istop, itn, r1norm, *_ = solver.lsqr(A, y, iter_lim=1000, atol=1e-8, btol=1e-8)
-print(f"Stopped after {itn} iterations, reason: {istop}")
+x_tight, stop_tight, itn_tight, *_ = basic.lsqr(A, y, niter=1000, atol=1e-10, btol=1e-10)
+print(f"Stopped after {itn_tight} iterations with code {stop_tight}")
 ```
 
 ### LSQR Stop Conditions
 
-| istop | Meaning |
-|-------|---------|
-| 0 | x = 0 is exact solution |
-| 1 | Ax - b is small enough (atol) |
-| 2 | A^T(Ax - b) is small enough (btol) |
-| 3 | Condition number too large |
-| 4 | Reached iter_lim |
+Codes 1 and 2 indicate an approximate solution and a least-squares
+solution, respectively. Check the iteration count against the limit
+and recompute the data residual independently of the solver history.
 
 ### Regularization Parameter Selection
 
@@ -315,8 +299,8 @@ residuals = []
 reg_norms = []
 
 for eps in eps_values:
-    x = leastsquares.RegularizedInversion(
-        A, [Reg], y, epsRs=[eps]
+    x, *_ = leastsquares.regularized_inversion(
+        A, y, [Reg], epsRs=[eps], iter_lim=100, atol=1e-10, btol=1e-10
     )
     residuals.append(np.linalg.norm(A @ x - y))
     reg_norms.append(np.linalg.norm(Reg @ x))
@@ -330,15 +314,5 @@ plt.ylabel('Regularization norm')
 
 ### GPU Acceleration
 
-```python
-import cupy as cp
-
-# Move data to GPU
-y_gpu = cp.asarray(y)
-
-# Solve on GPU
-x_gpu = solver.lsqr(A, y_gpu, iter_lim=100)[0]
-
-# Result stays on GPU; move back if needed
-x_cpu = cp.asnumpy(x_gpu)
-```
+Check CuPy compatibility for the operator and solver, then compare a
+small device run against a CPU reference. The examples above use NumPy.

@@ -1,5 +1,7 @@
 # PyLops Operators Reference
 
+Run the Python blocks in order for the synthetic CPU examples.
+
 ## Table of Contents
 - [Basic Operators](#basic-operators)
 - [Derivative Operators](#derivative-operators)
@@ -34,6 +36,9 @@
 ### Derivative Options
 
 ```python
+import numpy as np
+import pylops
+
 # Specify direction for multi-dimensional
 D1 = pylops.FirstDerivative(dims=(64, 64), axis=0)  # Along axis 0
 D1 = pylops.FirstDerivative(dims=(64, 64), axis=1)  # Along axis 1
@@ -41,8 +46,8 @@ D1 = pylops.FirstDerivative(dims=(64, 64), axis=1)  # Along axis 1
 # Specify sampling interval
 D1 = pylops.FirstDerivative(100, sampling=0.1)
 
-# Edge handling: 'zeros' (default), 'periodic', 'reflect'
-D1 = pylops.FirstDerivative(100, edge=True)  # Handle edges
+# With a centered stencil, edge=True uses one-sided differences at the ends.
+D1 = pylops.FirstDerivative(100, edge=True)
 ```
 
 ## Signal Processing
@@ -66,14 +71,14 @@ import pylops.signalprocessing as sp
 
 # 1D convolution
 wavelet = np.sin(np.linspace(0, 2*np.pi, 21)) * np.hanning(21)
-C1 = sp.Convolve1D(n=200, h=wavelet, offset=10)
+C1 = sp.Convolve1D(dims=200, h=wavelet, offset=10)
 
 # 2D convolution
 kernel = np.outer(wavelet, wavelet)
 C2 = sp.Convolve2D(dims=(100, 100), h=kernel)
 
 # FFT
-F1 = sp.FFT(n=128)          # 1D
+F1 = sp.FFT(dims=128)       # 1D
 F2 = sp.FFT2D(dims=(64, 64)) # 2D
 ```
 
@@ -91,17 +96,15 @@ F2 = sp.FFT2D(dims=(64, 64)) # 2D
 
 ### Transform Examples
 
+For a discrete wavelet transform, install optional PyWavelets and use
+`pylops.signalprocessing.DWT(dims=128, wavelet='db4', level=3)`.
+
 ```python
-import pylops.signalprocessing as sp
-
-# Wavelet transform
-W = sp.DWT(dims=128, wavelet='db4', level=3)
-
-# Radon transform for multiple offsets
-R = sp.Radon2D(
-    taxis=np.arange(0, 1, 0.004),  # Time axis
-    haxis=np.arange(-1000, 1001, 100),  # Offset axis
-    paxis=np.linspace(-1e-3, 1e-3, 100),  # Slowness axis
+# Linear Radon transform with time in seconds and offsets in metres
+radon = sp.Radon2D(
+    taxis=np.arange(0, 1, 0.004),
+    haxis=np.arange(-1000, 1001, 100),
+    pxaxis=np.linspace(-1e-3, 1e-3, 100),  # Slowness in s/m
     kind='linear'  # 'linear', 'parabolic', or 'hyperbolic'
 )
 ```
@@ -111,7 +114,7 @@ R = sp.Radon2D(
 | Operator | Description | Example |
 |----------|-------------|---------|
 | `Restriction(N, iava)` | Sample at indices | `R = pylops.Restriction(100, [0,10,50])` |
-| `Spread(dims, table)` | Spreading/stacking | See docs |
+| `Spread(dims, dimsd, table=table)` | Spreading/stacking | Supply model and data shapes |
 | `Symmetrize(N)` | Symmetrize signal | `S = pylops.Symmetrize(100)` |
 
 ### Restriction Example
@@ -119,7 +122,8 @@ R = sp.Radon2D(
 ```python
 # Random subsampling
 n = 1000
-indices = np.random.choice(n, size=100, replace=False)
+x = np.arange(n, dtype=float)
+indices = np.random.default_rng(4).choice(n, size=100, replace=False)
 R = pylops.Restriction(n, indices)
 
 # Forward: subsample
@@ -174,8 +178,8 @@ Block = pylops.Block([
 ```python
 from pylops.avo import PrestackLinearModelling
 
-# Angles
-theta = np.arange(0, 30, 5)
+# Incidence angles in degrees
+theta = np.arange(0., 30., 5.)
 
 # AVO modelling
 A = PrestackLinearModelling(
@@ -186,9 +190,10 @@ A = PrestackLinearModelling(
     linearization='akirich'  # or 'fatti', 'PS'
 )
 
-# Forward: reflectivity to seismic
-# Input: [m, m_scaled, ...] stacked
-seismic = A @ reflectivity_model
+# Rows are samples, columns are changes in log Vp, log Vs and log density
+model = np.zeros((100, 3))
+model[50:, 0] = 0.1
+seismic = (A @ model.ravel()).reshape(100, len(theta))
 ```
 
 ## Creating Custom Operators

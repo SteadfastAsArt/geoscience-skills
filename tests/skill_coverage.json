@@ -166,6 +166,10 @@
     "geostatspy": {
       "environment": "helpers",
       "path": "tests/science/test_geostatspy_examples.py"
+    },
+    "pylops": {
+      "environment": "helpers",
+      "path": "tests/science/test_pylops_examples.py"
     }
   },
   "skills": {
@@ -510,9 +514,10 @@
     },
     "pylops": {
       "checks": [
-        "numerical-helpers"
+        "numerical-helpers",
+        "pylops"
       ],
-      "scope": "Known convolution, transpose identity and recovery by five solvers on one trace.",
+      "scope": "PyLops 2.9 CPU examples, operators, adjoints, least squares, sparsity and deconvolution with known solutions.",
       "scripts": {
         "scripts/deconvolution.py": {
           "checks": [

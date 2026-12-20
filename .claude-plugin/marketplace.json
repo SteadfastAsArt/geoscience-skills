@@ -336,7 +336,7 @@
         "./pylops"
       ],
       "description": "Build matrix-free linear operators, verify adjoints and solve inverse problems with PyLops. Use for deconvolution, regularization and sparse recovery.",
-      "version": "1.0.2"
+      "version": "1.0.3"
     },
     {
       "name": "pyrolite",
