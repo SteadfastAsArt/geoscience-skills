@@ -271,7 +271,7 @@
         "models",
         "model-helpers"
       ],
-      "scope": "Synthetic contact model, coordinate-aware VTK round trips and CSV input consistency.",
+      "scope": "Synthetic contact in the skill and workflow, VTK world-coordinate readback, CSV input checks and nine dense-grid slices with aligned lithology.",
       "scripts": {
         "scripts/export_model.py": {
           "checks": [

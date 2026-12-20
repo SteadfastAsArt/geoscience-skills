@@ -116,7 +116,7 @@
         "./gempy"
       ],
       "description": "Build, compute and export implicit 3D geological models in GemPy from contacts and orientations. Use gemgis for GIS preprocessing and loopstructural for structural frames.",
-      "version": "1.0.2"
+      "version": "1.0.3"
     },
     {
       "name": "geolime",

@@ -2,13 +2,16 @@
 
 from contextlib import chdir
 from pathlib import Path
+import pickle
 import runpy
+import shutil
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
 import numpy as np
+import pandas as pd
 import pyvista as pv
 import xarray as xr
 from pygimli.physics import ert
@@ -33,6 +36,40 @@ class ModelHelperTests(unittest.TestCase):
             self.assertTrue(np.all(cell >= 0))
             np.testing.assert_allclose(grid.cell_centers().points[cell], centres)
             np.testing.assert_array_equal(grid.cell_data["lithology"][cell], sol.raw_arrays.lith_block)
+
+    def test_gempy_skill_contact_and_section_examples(self):
+        skill = ROOT / "gempy"
+        Path("scripts").mkdir()
+        shutil.copyfile(skill / "scripts/export_model.py", "scripts/export_model.py")
+        context = {}
+        for name in ("gempy-contact", "gempy-sections"):
+            exec(example(skill / "SKILL.md", name), context)
+        self.assertEqual(len(context["slices"]), 9)
+        np.testing.assert_allclose(context["section"].iloc[0][["Y", "Z"]], [2010., -288.])
+
+    def test_gempy_csv_slices_match_dense_grid_coordinates_and_lithology(self):
+        export = runpy.run_path(str(ROOT / "gempy/scripts/export_model.py"))
+        work = {}
+        exec(example(GEOLOGY, "gempy-model"), work)
+        model, sol = work["geo_model"], work["sol"]
+        # Exercise the documented model-only input with the installed GemPy API.
+        Path("model.pkl").write_bytes(pickle.dumps(model))
+        with patch.object(sys, "argv", ["export_model.py", "model.pkl", "--format", "csv",
+                                        "--output", "slices"]):
+            export["main"]()
+        centres = model.grid.regular_grid.values
+        lithology = sol.raw_arrays.lith_block
+        self.assertEqual(len(list(Path("slices").glob("*.csv"))), 9)
+        for axis, key in enumerate("xyz"):
+            positions = np.unique(centres[:, axis])
+            columns = [name for name in "XYZ" if name != key.upper()]
+            for i in (0, len(positions) // 2, len(positions) - 1):
+                with self.subTest(axis=key, index=i):
+                    table = pd.read_csv(f"slices/slice_{key}_{i}.csv")
+                    self.assertEqual(list(table.columns), columns + ["lithology"])
+                    rows = centres[:, axis] == positions[i]
+                    np.testing.assert_allclose(table[columns], np.delete(centres[rows], axis, axis=1))
+                    np.testing.assert_array_equal(table.lithology, lithology[rows])
 
     def test_gempy_input_coordinates_and_surface_consistency(self):
         validate = runpy.run_path(str(ROOT / "gempy/scripts/validate_input.py"))

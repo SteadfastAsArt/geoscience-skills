@@ -1,6 +1,6 @@
 """Execute the actual marked Markdown examples with the real scientific stack.
 
-Install requirements-models.txt in a separate Python 3.11 environment, then run:
+Install requirements-models.txt in a separate Python 3.12 environment, then run:
     python -m unittest discover -s tests/science -p test_model_examples.py -v
 
 No missing-dependency skips or mocked scientific libraries are used. These small

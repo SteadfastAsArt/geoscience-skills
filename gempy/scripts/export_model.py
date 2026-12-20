@@ -64,62 +64,29 @@ def export_to_csv(geo_model, sol, output_dir: str) -> list:
     """
     import pandas as pd
 
-    lith_block = sol.raw_arrays.lith_block
-    resolution = geo_model.grid.regular_grid.resolution
-    extent = geo_model.grid.regular_grid.extent
-    lith_3d = lith_block.reshape(resolution)
+    regular = geo_model.grid.regular_grid
+    shape = tuple(regular.resolution)
+    centres = np.asarray(regular.values)
+    lithology = np.asarray(sol.raw_arrays.lith_block)
+    if centres.shape != (np.prod(shape), 3) or lithology.size != len(centres):
+        raise ValueError("CSV export requires one lithology value per regular-grid cell")
 
+    # Both arrays follow GemPy's dense XYZ order with Z varying fastest.
+    # Grid extents are outer faces. Use the actual sample positions on each plane.
+    centres = centres.reshape(*shape, 3)
+    lithology = lithology.reshape(shape)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-
     created_files = []
-
-    # Create coordinate arrays
-    x = np.linspace(extent[0], extent[1], resolution[0])
-    y = np.linspace(extent[2], extent[3], resolution[1])
-    z = np.linspace(extent[4], extent[5], resolution[2])
-
-    # Export X slices (YZ planes)
-    for i in [0, resolution[0] // 2, resolution[0] - 1]:
-        yy, zz = np.meshgrid(y, z, indexing="ij")
-        df = pd.DataFrame(
-            {
-                "Y": yy.flatten(),
-                "Z": zz.flatten(),
-                "lithology": lith_3d[i, :, :].flatten(),
-            }
-        )
-        path = output_dir / f"slice_x_{i}.csv"
-        df.to_csv(path, index=False)
-        created_files.append(str(path))
-
-    # Export Y slices (XZ planes)
-    for j in [0, resolution[1] // 2, resolution[1] - 1]:
-        xx, zz = np.meshgrid(x, z, indexing="ij")
-        df = pd.DataFrame(
-            {
-                "X": xx.flatten(),
-                "Z": zz.flatten(),
-                "lithology": lith_3d[:, j, :].flatten(),
-            }
-        )
-        path = output_dir / f"slice_y_{j}.csv"
-        df.to_csv(path, index=False)
-        created_files.append(str(path))
-
-    # Export Z slices (XY planes)
-    for k in [0, resolution[2] // 2, resolution[2] - 1]:
-        xx, yy = np.meshgrid(x, y, indexing="ij")
-        df = pd.DataFrame(
-            {
-                "X": xx.flatten(),
-                "Y": yy.flatten(),
-                "lithology": lith_3d[:, :, k].flatten(),
-            }
-        )
-        path = output_dir / f"slice_z_{k}.csv"
-        df.to_csv(path, index=False)
-        created_files.append(str(path))
+    for axis, key in enumerate("XYZ"):
+        count = shape[axis]
+        for index in sorted({0, count // 2, count - 1}):
+            points = centres.take(index, axis=axis).reshape(-1, 3)
+            columns = {label: points[:, i] for i, label in enumerate("XYZ") if i != axis}
+            columns["lithology"] = lithology.take(index, axis=axis).ravel()
+            path = output_dir / f"slice_{key.lower()}_{index}.csv"
+            pd.DataFrame(columns).to_csv(path, index=False)
+            created_files.append(str(path))
 
     return created_files
 
@@ -230,27 +197,22 @@ def load_model(model_path: str):
     path = Path(model_path)
 
     if path.is_dir():
-        # Load from directory (GemPy save format)
         geo_model = gp.load_model(str(path))
-        # Recompute solution
-        gp.set_interpolator(geo_model)
-        sol = gp.compute_model(geo_model)
     elif path.suffix == ".pkl":
-        # Load from pickle
         import pickle
 
-        with open(path, "rb") as f:
+        with path.open("rb") as f:
             data = pickle.load(f)
         if isinstance(data, tuple):
-            geo_model, sol = data
-        else:
-            geo_model = data
-            gp.set_interpolator(geo_model)
-            sol = gp.compute_model(geo_model)
+            return data
+        geo_model = data
     else:
         raise ValueError(f"Unsupported file format: {path.suffix}")
 
-    return geo_model, sol
+    # Legacy GemPy requires explicit setup. Current models carry their options.
+    if hasattr(gp, "set_interpolator"):
+        gp.set_interpolator(geo_model)
+    return geo_model, gp.compute_model(geo_model)
 
 
 def main():
