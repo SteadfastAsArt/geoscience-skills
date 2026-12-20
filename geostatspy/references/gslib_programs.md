@@ -54,7 +54,7 @@ Calculates experimental semivariogram from irregularly spaced data.
 
 ```python
 lag, gamma, npairs = geostats.gamv(
-    df, 'X', 'Y', 'npor',
+    df, 'X', 'Y', 'nscore',
     tmin=-9999, tmax=9999,    # Trimming limits
     xlag=50,                   # Lag distance
     xltol=25,                  # Lag tolerance (usually 0.5 * xlag)
@@ -62,7 +62,7 @@ lag, gamma, npairs = geostats.gamv(
     azm=0,                     # Azimuth (0=N, 90=E)
     atol=22.5,                 # Angular tolerance
     bandwh=9999,               # Horizontal bandwidth
-    bandwd=9999                # Vertical bandwidth
+    isill=0                    # Keep squared score units
 )
 ```
 
@@ -80,16 +80,9 @@ lag, gamma, npairs = geostats.gamv(
 Evaluates variogram model at specified lags.
 
 ```python
-gamma_model = geostats.vmodel(
-    lags,              # Array of lag distances
-    nug,               # Nugget
-    nst,               # Number of structures
-    [it1, it2],        # Structure types
-    [cc1, cc2],        # Sill contributions
-    [azi1, azi2],      # Azimuths
-    [hmaj1, hmaj2],    # Major ranges
-    [hmin1, hmin2]     # Minor ranges
-)
+# Use the model specified below.
+index, lags, gamma_model, covariance, correlation = geostats.vmodel(
+    nlag=5, xlag=10, azm=0, vario=vario)
 ```
 
 ### MAKE_VARIOGRAM - Create Variogram Model
@@ -121,7 +114,7 @@ Simple or ordinary kriging on a 2D grid.
 
 ```python
 est, var = geostats.kb2d(
-    df, 'X', 'Y', 'npor',
+    df, 'X', 'Y', 'nscore',
     tmin=-9999, tmax=9999,    # Trimming limits
     nx=50, xmn=25, xsiz=50,   # Grid X: ncells, origin, cell size
     ny=50, ymn=25, ysiz=50,   # Grid Y: ncells, origin, cell size
@@ -146,7 +139,7 @@ Extension to 3D grids with additional z-parameters.
 
 ```python
 est, var = geostats.kb3d(
-    df, 'X', 'Y', 'Z', 'npor',
+    df, 'X', 'Y', 'Z', 'nscore',
     # ... similar parameters plus z-grid specs
     nz=20, zmn=5, zsiz=10,
     # ... and vertical search
@@ -157,33 +150,9 @@ est, var = geostats.kb3d(
 ## Simulation Programs
 
 ### SGSIM - Sequential Gaussian Simulation
-Generates conditional realizations honoring data and variogram.
-
-```python
-sim = geostats.sgsim(
-    df, 'X', 'Y', 'npor',
-    wcol=-1, scol=-1,          # Weight/secondary columns (-1=none)
-    tmin=-9999, tmax=9999,     # Trimming limits
-    itrans=0,                   # 0=already transformed, 1=transform
-    ismooth=0,                  # Smoothing flag
-    dession=0, dmession=0,      # Debugging
-    zmin=-4, zmax=4,           # Min/max for transformation
-    ltail=1, ltpar=0,          # Lower tail: 1=linear
-    utail=1, utpar=0,          # Upper tail: 1=linear
-    nsim=1,                     # Number of realizations
-    nx=50, xmn=25, xsiz=50,
-    ny=50, ymn=25, ysiz=50,
-    nz=1, zmn=0, zsiz=1,
-    seed=73073,                 # Random seed
-    ndmin=1, ndmax=10,         # Min/max conditioning data
-    nodmax=10,                  # Max previously simulated nodes
-    radius=500, radius1=500,   # Search radii
-    sang1=0, sang2=0, sang3=0, # Search angles
-    mxctx=10, mxcty=10, mxctz=1,  # Covariance lookup
-    ktype=0,                    # Kriging type
-    vario=vario
-)
-```
+Follow the [2D example](simulation_methods.md#basic-sgsim) with the fitted
+score table and `itrans=0`. SGSIM returns (realizations, Y, X), including
+a leading axis for a single realization.
 
 ### SISIM - Sequential Indicator Simulation
 For categorical variables or multiple cutoffs.
@@ -197,22 +166,35 @@ thresholds = [0.10, 0.15, 0.20]  # Porosity cutoffs
 ## Utility Programs
 
 ### NSCORE - Normal Score Transform
+
+Continue from Quick Reference in SKILL.md. The helper calls
+`geostats.nscore` with one row per distinct finite value and its frequency
+as weight. It assigns the corresponding table score back to each observation.
+Only the training data determine these equal-sample empirical probabilities.
+
 ```python
-df['npor'], tvpor, tnspor = geostats.nscore(df, 'porosity')
-# tvpor: original values (sorted)
-# tnspor: normal scores (sorted)
+tvpor, tnspor = helpers['normal_score_transform'](samples, 'porosity')
+df = samples.dropna(subset=['nscore']).copy()
 ```
 
 ### BACKTR - Back Transform
+
+For GeostatsPy 0.0.79 the call signature is
+`geostats.backtr(df, vcol, vr, vrg, zmin, zmax, ltail, ltpar, utail, utpar)`.
+Use the shared helper to preserve array axes and missing cells. It linearly
+interpolates between score knots, including the first interval. Outside the
+table it passes finite scores in a DataFrame column to `backtr` with tail
+codes 1 and 1 for interpolation in cumulative probability. Specify bounds
+that enclose the training range and are defensible for the property.
+
 ```python
-original = geostats.backtr(
-    nscore_data,       # Normal score values
-    tvpor,             # Original values from nscore
-    tnspor,            # Normal scores from nscore
-    zmin=0.0,          # Minimum allowed value
-    zmax=0.35          # Maximum allowed value
-)
+score_grid = np.array([[tnspor[0], (tnspor[0] + tnspor[1]) / 2, np.nan],
+                       [-999., tnspor[-1] + .5, tnspor[0] - .5]])
+original_grid = back_transform(score_grid, tvpor, tnspor, 0., .35)
 ```
+
+The grid retains its 2 × 3 shape. KB2D's -999 and the NaN remain missing.
+Use `unestimated=-99.` for the SGSIM score array.
 
 ### DECLUS - Declustering
 ```python
@@ -240,10 +222,10 @@ wts, cell_size, ncut = geostats.declus(
 ### Omnidirectional Variogram
 ```python
 lag, gamma, npairs = geostats.gamv(
-    df, 'X', 'Y', 'npor',
-    xlag=50, xltol=25, nlag=15,
+    df, 'X', 'Y', 'nscore',
+    tmin=-9999, tmax=9999, xlag=50, xltol=25, nlag=15,
     azm=0, atol=90,        # 90 degree tolerance = omnidirectional
-    bandwh=9999, bandwd=9999
+    bandwh=9999, isill=0
 )
 ```
 
@@ -254,26 +236,17 @@ variograms = {}
 
 for azm in directions:
     lag, gamma, npairs = geostats.gamv(
-        df, 'X', 'Y', 'npor',
-        xlag=50, xltol=25, nlag=15,
+        df, 'X', 'Y', 'nscore',
+        tmin=-9999, tmax=9999, xlag=50, xltol=25, nlag=15,
         azm=azm, atol=22.5,    # 22.5 for 4 directions
-        bandwh=9999, bandwd=9999
+        bandwh=9999, isill=0
     )
     variograms[azm] = (lag, gamma, npairs)
 ```
 
 ### Cross-Validation
-```python
-# Leave-one-out cross-validation
-errors = []
-for i in range(len(df)):
-    train = df.drop(i)
-    test_x, test_y = df.iloc[i]['X'], df.iloc[i]['Y']
-    test_val = df.iloc[i]['npor']
 
-    # Krige at test location
-    est, var = geostats.kb2d(train, 'X', 'Y', 'npor', ...)
-
-    # Find estimate at test location
-    # Compare with test_val
-```
+Split locations or spatial blocks first. Fit the score table and variogram
+on each training fold and krige at the held-out locations. Compare the
+back-transformed predictions with observed values in original units. Report
+the unsupported count and exclude it from error statistics.

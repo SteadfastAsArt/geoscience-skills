@@ -162,6 +162,10 @@
     "numerical-helpers": {
       "environment": "helpers",
       "path": "tests/science/test_numerical_helpers.py"
+    },
+    "geostatspy": {
+      "environment": "helpers",
+      "path": "tests/science/test_geostatspy_examples.py"
     }
   },
   "skills": {
@@ -292,13 +296,15 @@
     },
     "geostatspy": {
       "checks": [
-        "numerical-helpers"
+        "numerical-helpers",
+        "geostatspy"
       ],
-      "scope": "Ordinary kriging on a symmetric grid, sample variance, orientation and normal-score back-transform.",
+      "scope": "Synthetic 2D kriging, empirical scores and ties, inverse transform including tails and masks, SGSIM realization axes.",
       "scripts": {
         "scripts/kriging_example.py": {
           "checks": [
-            "numerical-helpers"
+            "numerical-helpers",
+            "geostatspy"
           ]
         }
       }

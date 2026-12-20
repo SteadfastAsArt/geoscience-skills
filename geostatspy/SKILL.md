@@ -6,10 +6,10 @@ description: >-
   holdout and prediction variance, consider scikit-gstat.
 license: MIT
 metadata:
-  version: "1.0.2"
+  version: "1.0.3"
   author: Geoscience Skills
   tags: '["Geostatistics", "Variogram", "Kriging", "SGSIM", "GSLIB", "Spatial Estimation"]'
-  dependencies: '["geostatspy>=0.0.40", "numpy", "pandas", "matplotlib", "tqdm"]'
+  dependencies: '["geostatspy==0.0.79", "numpy", "pandas", "matplotlib", "tqdm"]'
   complements: '["verde", "scikit-gstat"]'
   workflow_role: analysis
   skill_type: domain
@@ -19,22 +19,24 @@ metadata:
 
 ## Quick Reference
 
+Run the examples in order from the installed skill directory. They use
+GeostatsPy 0.0.79, synthetic local metre coordinates and porosity as a
+fraction. The last row is missing and the two 0.16 samples share a score.
+
 ```python
+from runpy import run_path
 import geostatspy.GSLIB as GSLIB
 import geostatspy.geostats as geostats
+import numpy as np
 import pandas as pd
 
-df = pd.read_csv('data.csv')
-df['npor'], tvpor, tnspor = geostats.nscore(df, 'porosity')  # Transform
-
-lag, gamma, npairs = geostats.gamv(df, 'X', 'Y', 'npor',      # Variogram
-    tmin=-9999, tmax=9999, xlag=50, xltol=25, nlag=15,
-    azm=0, atol=22.5, bandwh=9999, bandwd=9999)
-
-vario = GSLIB.make_variogram(nug=0.0, nst=1, it1=1, cc1=1.0,  # Model
-                              azi1=0, hmaj1=300, hmin1=300)
-
-est, var = geostats.kb2d(df, 'X', 'Y', 'npor', ..., vario=vario)  # Krige
+helpers = run_path('scripts/kriging_example.py')
+back_transform = helpers['back_transform']
+samples = pd.DataFrame({
+    'X': [0., 40., 0., 40., 20., 10., 30.],
+    'Y': [0., 0., 30., 30., 10., 20., 20.],
+    'porosity': [.23, .12, .16, .18, .25, .16, np.nan],
+})
 ```
 
 ## Key Functions
@@ -51,52 +53,60 @@ est, var = geostats.kb2d(df, 'X', 'Y', 'npor', ..., vario=vario)  # Krige
 ## Common Operations
 
 ### 1. Normal Score Transform
+
+Fit on the training set only. Decode any documented source nulls first.
+The helper uses sample frequencies for ties and requires at least three
+distinct finite values. Here the illustrative tail limits are 0 and 0.35 v/v.
+
 ```python
-df['npor'], tvpor, tnspor = geostats.nscore(df, 'porosity')
-original = geostats.backtr(nscore_data, tvpor, tnspor, zmin=0, zmax=0.3)
+tvpor, tnspor = helpers['normal_score_transform'](samples, 'porosity')
+original = back_transform(samples['nscore'].to_numpy(), tvpor, tnspor, 0., .35)
+df = samples.dropna(subset=['nscore']).copy()
 ```
+
+Check [the transform table and tails](references/gslib_programs.md#utility-programs)
+before adapting the example. In 0.0.79 the raw `nscore` output can misplace
+the minimum, and `backtr` can skip the lowest interpolation interval.
 
 ### 2. Experimental Variogram
 ```python
 lag, gamma, npairs = geostats.gamv(
-    df, 'X', 'Y', 'npor',
+    df, 'X', 'Y', 'nscore',
     tmin=-9999, tmax=9999,    # Trimming limits
-    xlag=50, xltol=25,        # Lag distance, tolerance
-    nlag=15, azm=0, atol=22.5, bandwh=9999, bandwd=9999)
+    xlag=10, xltol=5,         # Lag distance, tolerance in metres
+    nlag=5, azm=0, atol=90, bandwh=9999, isill=0)
 ```
 
 ### 3. Variogram Model
+The spherical model is prescribed for the demonstration. Estimate a model
+from supported lag bins for real data and inspect directional differences.
+
 ```python
 # Types: 1=spherical, 2=exponential, 3=gaussian
 vario = GSLIB.make_variogram(
     nug=0.0, nst=1,            # Nugget, number of structures
     it1=1, cc1=1.0,            # Type, sill contribution
-    azi1=0, hmaj1=300, hmin1=300)  # Azimuth, major/minor range
+    azi1=0, hmaj1=40, hmin1=40)  # Azimuth, major/minor range
 ```
 
 ### 4. Kriging (kb2d)
 ```python
 est, var = geostats.kb2d(
-    df, 'X', 'Y', 'npor', tmin=-9999, tmax=9999,
-    nx=50, xmn=25, xsiz=50,    # Grid X: ncells, origin, size
-    ny=50, ymn=25, ysiz=50,    # Grid Y
-    nxdis=1, nydis=1, ndmin=1, ndmax=10,
-    radius=500, ktype=0, skmean=0.0, vario=vario)  # ktype: 0=simple, 1=ordinary
+    df, 'X', 'Y', 'nscore', tmin=-9999, tmax=9999,
+    nx=5, xmn=0, xsiz=10, ny=4, ymn=0, ysiz=10,
+    nxdis=1, nydis=1, ndmin=1, ndmax=6,
+    radius=50, ktype=0, skmean=0.0, vario=vario)
+porosity_grid = back_transform(est, tvpor, tnspor, 0., .35)
+var = np.where(np.isfinite(porosity_grid) & (var != -999), var, np.nan)
 ```
 
+The 4 × 5 grid starts at the highest Y row. Variance remains in squared
+normal-score units. A nonlinear inverse of the kriged score generally differs
+from the conditional mean in porosity units.
+
 ### 5. Sequential Gaussian Simulation
-```python
-sim = geostats.sgsim(
-    df, 'X', 'Y', 'npor', wcol=-1, scol=-1,
-    tmin=-9999, tmax=9999, itrans=0,
-    ismooth=0, dession=0, dmession=0,
-    zmin=-4, zmax=4, ltail=1, ltpar=0, utail=1, utpar=0,
-    nsim=1, nx=50, xmn=25, xsiz=50, ny=50, ymn=25, ysiz=50,
-    nz=1, zmn=0, zsiz=1, seed=73073,
-    ndmin=1, ndmax=10, nodmax=10, radius=500, radius1=500,
-    sang1=0, sang2=0, sang3=0, mxctx=10, mxcty=10, mxctz=1,
-    ktype=0, vario=vario)
-```
+Continue with [the 2D SGSIM example](references/simulation_methods.md#basic-sgsim).
+Back-transform each realization before computing original-unit summaries.
 
 ### 6. Declustering
 ```python
@@ -153,14 +163,14 @@ universal kriging with external drift or regression kriging capabilities.
 - [ ] Load spatial data into a pandas DataFrame
 - [ ] Explore data with `GSLIB.locmap()` and `GSLIB.hist()`
 - [ ] Check for clustering and decluster with `geostats.declus()` if needed
-- [ ] Apply normal score transform with `geostats.nscore()`
+- [ ] For Gaussian simulation, fit and retain the training-set transformation table
 - [ ] Compute experimental variogram with `geostats.gamv()` (isotropic first)
 - [ ] Check directional variograms for anisotropy (azimuths 0, 45, 90, 135)
 - [ ] Fit variogram model with `GSLIB.make_variogram()`
 - [ ] Overlay model on experimental variogram to verify fit
 - [ ] Run kriging with `geostats.kb2d()` (ktype=1 for ordinary)
 - [ ] Run SGSIM for uncertainty quantification (50-100 realizations)
-- [ ] Back-transform results with `geostats.backtr()`
+- [ ] Back-transform normal scores with the saved table and justified tail bounds
 - [ ] Validate with cross-validation or holdout data
 
 ## Common Issues
@@ -168,14 +178,14 @@ universal kriging with external drift or regression kriging capabilities.
 | Issue | Solution |
 |-------|----------|
 | Variogram doesn't reach sill | Increase `nlag` or `xlag` to capture full range |
-| Kriging produces negative values | Back-transform after kriging, not before |
+| Negative estimates | Check score space, unestimated cells, physical bounds and model assumptions |
 | SGSIM artifacts | Check grid definition (xmn, xsiz) matches data extent |
 | Too few variogram pairs | Increase `atol` (angular tolerance) or `xltol` (lag tolerance) |
 | Hole effect in variogram | May indicate periodicity; try nested structures |
 
 ## Tips
 
-1. **Always transform to normal scores** - Most methods assume Gaussian
+1. **Choose the scale** - Ordinary kriging can operate directly on the property
 2. **Start isotropic** - Add anisotropy only if justified by directional variograms
 3. **Check variogram pairs** - Ensure enough pairs at each lag
 4. **Multiple realizations** - Use 50-100+ for uncertainty quantification
@@ -188,4 +198,5 @@ universal kriging with external drift or regression kriging capabilities.
 
 ## Scripts
 
-- **[scripts/kriging_example.py](scripts/kriging_example.py)** - Complete kriging workflow
+- [Kriging example](scripts/kriging_example.py) supplies the shared transform
+  functions. Its CSV demo uses the observed property range as tail limits.

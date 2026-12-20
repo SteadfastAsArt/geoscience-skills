@@ -156,7 +156,7 @@
         "./geostatspy"
       ],
       "description": "Use GeostatsPy for GSLIB-style kriging, normal scores, declustering and sequential Gaussian simulation (SGSIM). For ordinary kriging with spatial holdout and prediction variance, consider scikit-gstat.",
-      "version": "1.0.2"
+      "version": "1.0.3"
     },
     {
       "name": "gnnwr",

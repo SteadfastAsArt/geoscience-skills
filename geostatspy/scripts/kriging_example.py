@@ -6,7 +6,7 @@ This script demonstrates:
 1. Loading and exploring spatial data
 2. Normal score transformation
 3. Experimental variogram calculation
-4. Variogram model fitting
+4. Specifying a variogram model
 5. Simple and ordinary kriging
 6. Back-transformation and visualization
 
@@ -31,6 +31,10 @@ import geostatspy.geostats as geostats
 def load_and_explore(filepath: str, prop_col: str = "porosity") -> pd.DataFrame:
     """Load data and print summary statistics."""
     df = pd.read_csv(filepath)
+    valid = np.isfinite(df[["X", "Y", prop_col]].to_numpy(dtype=float)).all(axis=1)
+    if not valid.all():
+        print(f"Excluding {(~valid).sum()} rows with missing coordinates or property")
+        df = df.loc[valid].copy()
 
     print("=" * 60)
     print("Data Summary")
@@ -46,8 +50,19 @@ def load_and_explore(filepath: str, prop_col: str = "porosity") -> pd.DataFrame:
 
 
 def normal_score_transform(df: pd.DataFrame, prop_col: str) -> tuple:
-    """Transform property to normal scores."""
-    df["nscore"], tv, tns = geostats.nscore(df, prop_col)
+    """Map finite observations to empirical scores, pooling ties by frequency."""
+    values = df[prop_col].to_numpy(dtype=float, na_value=np.nan)
+    valid = np.isfinite(values)
+    distinct, inverse, counts = np.unique(values[valid], return_inverse=True, return_counts=True)
+    if len(distinct) < 3:
+        raise ValueError("GeostatsPy 0.0.79 needs at least three distinct finite values here")
+    table = pd.DataFrame({"value": distinct, "weight": counts.astype(float)})
+    # 0.0.79 can extrapolate the smallest sample from the second interval.
+    # Observations already lie at known knots of the returned sorted table.
+    _, tv, tns = geostats.nscore(table, "value", wcol="weight")
+    scores = np.full(values.shape, np.nan)
+    scores[valid] = tns[inverse]
+    df["nscore"] = scores
 
     print("\n" + "=" * 60)
     print("Normal Score Transform")
@@ -81,7 +96,7 @@ def calculate_variogram(
         azm=azimuth,
         atol=atol,
         bandwh=9999,
-        bandwd=9999,
+        isill=0,
     )
 
     print("\n" + "=" * 60)
@@ -205,19 +220,34 @@ def perform_kriging(
         "ysiz": ysiz,
     }
 
+    missing = (est == -999) | (var == -999) | ~np.isfinite(est) | ~np.isfinite(var)
+    est[missing] = var[missing] = np.nan
     return est, var, grid_params
 
 
 def back_transform(
-    est: np.ndarray, tv: np.ndarray, tns: np.ndarray, zmin: float, zmax: float
+    est: np.ndarray, tv: np.ndarray, tns: np.ndarray, zmin: float, zmax: float,
+    *, unestimated: float = -999.0,
 ) -> np.ndarray:
-    """Back-transform kriging estimate to original units."""
-    # Preserve the unestimated cells. Linear tails are bounded by the supplied limits.
-    result = np.full(est.shape, np.nan)
-    valid = np.isfinite(est) & (est != -999)
-    if valid.any():
-        samples = pd.DataFrame({"score": est[valid]})
-        result[valid] = geostats.backtr(samples, "score", tv, tns, zmin, zmax, 1, 1, 1, 1)
+    """Preserve input shape and masks. KB2D uses -999 and SGSIM uses -99."""
+    scores = np.ma.asarray(est, dtype=float).filled(np.nan)
+    tv, tns = np.asarray(tv, dtype=float), np.asarray(tns, dtype=float)
+    if (tv.ndim != 1 or tv.shape != tns.shape or tv.size < 2
+            or not np.isfinite(tv).all() or not np.isfinite(tns).all()
+            or not np.isfinite([zmin, zmax]).all()
+            or np.any(np.diff(tns) <= 0) or np.any(np.diff(tv) < 0)
+            or zmin > tv[0] or zmax < tv[-1]):
+        raise ValueError("Require a sorted finite transform table within the supplied bounds")
+    result = np.full(scores.shape, np.nan)
+    valid = np.isfinite(scores) & (scores != unestimated)
+    interior = valid & (scores >= tns[0]) & (scores <= tns[-1])
+    # backtr in 0.0.79 skips the first interval. Interpolate all in-table
+    # scores directly, retaining the library's probability-linear tails.
+    result[interior] = np.interp(scores[interior], tns, tv)
+    tails = valid & ~interior
+    if tails.any():
+        samples = pd.DataFrame({"score": scores[tails]})
+        result[tails] = geostats.backtr(samples, "score", tv, tns, zmin, zmax, 1, 1, 1, 1)
     return result
 
 
@@ -348,16 +378,18 @@ def main():
         df, vario, nx=args.nx, ny=args.ny, ktype=args.ktype
     )
 
-    # Back-transform to original units
-    zmin, zmax = df[args.property].min(), df[args.property].max()
-    est_original = back_transform(est, tv, tns, zmin=zmin * 0.9, zmax=zmax * 1.1)
+    # Bound the demonstration by the observed range. A different tail model
+    # requires justified limits in the original property units.
+    est_original = back_transform(est, tv, tns, zmin=tv[0], zmax=tv[-1])
+    if not np.isfinite(est_original).any():
+        raise ValueError("No cells were estimated with the selected search and grid")
 
     print("\n" + "=" * 60)
     print("Results Summary")
     print("=" * 60)
-    print(f"Estimate range: {est_original.min():.4f} to {est_original.max():.4f}")
-    print(f"Estimate mean: {est_original.mean():.4f}")
-    print(f"Variance range: {var.min():.4f} to {var.max():.4f}")
+    print(f"Estimate range: {np.nanmin(est_original):.4f} to {np.nanmax(est_original):.4f}")
+    print(f"Estimate mean: {np.nanmean(est_original):.4f}")
+    print(f"Variance range: {np.nanmin(var):.4f} to {np.nanmax(var):.4f}")
 
     # Plot results
     plot_results(df, est_original, var, grid_params, args.property, args.output)

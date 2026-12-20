@@ -24,7 +24,7 @@ jobs:
           cache-dependency-path: tests/science/requirements-helpers.txt
       - name: Install numerical helper dependencies
         run: python -m pip install pyyaml -r tests/science/requirements-helpers.txt
-      - name: Check seven numerical helpers
+      - name: Run numerical helpers and library examples
         run: python scripts/run_science.py --environment helpers --python "$(command -v python)"
 
   geostatistics:
